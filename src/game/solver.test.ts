@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { case01 } from './puzzles/case01';
 import {
+  buildClueContext,
   coordKey,
   getCharacterClueText,
   getClueHighlights,
+  isNextToFeature,
   solvePuzzle,
   validatePlacements,
 } from './solver';
@@ -67,7 +69,26 @@ describe('Case 01: Midnight at Alder Manor', () => {
 
     const victor = getClueHighlights(case01, 'victor');
     expect([...victor.landmarkKeys]).toEqual(['3,3', '3,4']);
-    expect([...victor.candidateKeys]).toEqual(['2,3', '2,4', '3,2', '3,5', '4,3', '4,4']);
+    expect([...victor.candidateKeys]).toEqual(['2,3', '2,4', '3,5', '4,4']);
+  });
+
+  it('requires "beside" adjacency to stay within the same room and never cross walls', () => {
+    // (3,2) is Study directly left of Dining Room table (3,3); (4,3) is Lounge directly below (3,3)
+    expect(isNextToFeature(case01, { row: 3, col: 2 }, 'table')).toBe(false);
+    expect(isNextToFeature(case01, { row: 4, col: 3 }, 'table')).toBe(false);
+    // Same-room orthogonal neighbors of table (3,3)/(3,4) in Dining Room
+    expect(isNextToFeature(case01, { row: 2, col: 4 }, 'table')).toBe(true);
+    expect(isNextToFeature(case01, { row: 4, col: 4 }, 'table')).toBe(true);
+    // Diagonal neighbor (2,5) in Dining Room does not count
+    expect(isNextToFeature(case01, { row: 2, col: 5 }, 'table')).toBe(false);
+
+    const ctx = buildClueContext(case01, case01.solution.placements);
+    // Across Library/Conservatory wall: (0,2) and (0,3)
+    expect(ctx.isAdjacent({ row: 0, col: 2 }, { row: 0, col: 3 })).toBe(false);
+    // Same room orthogonal: (0,1) and (0,2) in Library
+    expect(ctx.isAdjacent({ row: 0, col: 1 }, { row: 0, col: 2 })).toBe(true);
+    // Same room diagonal: (0,1) and (1,2) in Library
+    expect(ctx.isAdjacent({ row: 0, col: 1 }, { row: 1, col: 2 })).toBe(false);
   });
 
   it('always includes the core murder mechanic in the victim description', () => {

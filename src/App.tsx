@@ -249,7 +249,7 @@ export function App() {
             <li>
               <strong>Every clue is true:</strong> Use room boundaries, standable items (chairs,
               rugs), and blocked fixtures (desk, table, fireplace, fountain) to deduce each spot.
-              &ldquo;Beside&rdquo; means directly up, down, left, or right.
+              &ldquo;Beside&rdquo; means directly up, down, left, or right in the same room.
             </li>
             <li>
               <strong>Find the killer:</strong> The victim was alone in a room with the murderer.

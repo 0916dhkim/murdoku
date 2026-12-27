@@ -32,6 +32,9 @@ export function isNextToFeature(
   coord: Coord,
   feature: TileFeature,
 ): boolean {
+  const origin = getTile(puzzle, coord.row, coord.col);
+  if (!origin) return false;
+
   const dirs = [
     [-1, 0],
     [1, 0],
@@ -40,7 +43,7 @@ export function isNextToFeature(
   ];
   for (const [dr, dc] of dirs) {
     const neighbor = getTile(puzzle, coord.row + dr, coord.col + dc);
-    if (neighbor?.feature === feature) {
+    if (neighbor && neighbor.roomId === origin.roomId && neighbor.feature === feature) {
       return true;
     }
   }
@@ -76,7 +79,7 @@ export function buildClueContext(
     placements,
     tileAt,
     roomOf,
-    isAdjacent: isOrthogonallyAdjacent,
+    isAdjacent: (a, b) => isOrthogonallyAdjacent(a, b) && roomOf(a) === roomOf(b),
     isNextToFeature: (coord, feature) => isNextToFeature(puzzle, coord, feature),
     charactersInRoom,
   };
