@@ -132,8 +132,9 @@ export function Board(props: BoardProps) {
   const handlePointerDown = (e: PointerEvent, tile: TileDef) => {
     if (e.button !== 0 || tile.blocked) return;
 
+    const current = getCellState(props.board, tile.row, tile.col);
+
     if (props.toolMode === 'eliminate') {
-      const current = getCellState(props.board, tile.row, tile.col);
       const action = current.eliminated ? 'eliminate-remove' : 'eliminate-add';
       setDragAction(action);
       props.onCellDragPaint(tile.row, tile.col, action, true);
@@ -146,10 +147,12 @@ export function Board(props: BoardProps) {
       return;
     }
 
+    // Add tool cannot interact with an X (eliminated) cell
+    if (current.eliminated) return;
+
     // Add mode: short tap = note (or un-finalize same guest); long press = finalize
     cancelHold();
     const key = coordKey(tile.row, tile.col);
-    const current = getCellState(props.board, tile.row, tile.col);
     const alreadySameGuest = current.placed === props.selectedCharId;
 
     holdTarget = { row: tile.row, col: tile.col, key };
@@ -203,8 +206,9 @@ export function Board(props: BoardProps) {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     e.preventDefault();
 
+    const current = getCellState(props.board, tile.row, tile.col);
+
     if (props.toolMode === 'eliminate') {
-      const current = getCellState(props.board, tile.row, tile.col);
       props.onCellDragPaint(
         tile.row,
         tile.col,
@@ -217,6 +221,8 @@ export function Board(props: BoardProps) {
       props.onCellDragPaint(tile.row, tile.col, 'erase', true);
       return;
     }
+    if (current.eliminated) return;
+
     if (e.shiftKey) {
       props.onCellFinalize(tile.row, tile.col);
     } else {
@@ -258,6 +264,9 @@ export function Board(props: BoardProps) {
               const id = cellState().placed;
               return id ? charById()[id] : undefined;
             };
+            const isEliminated = () =>
+              !tile.blocked && cellState().eliminated && !placedChar();
+            const isAddLocked = () => props.toolMode === 'add' && isEliminated();
             const inConflictLine = () =>
               props.conflicts.rows.has(tile.row) || props.conflicts.cols.has(tile.col);
             const hasConflict = () => Boolean(placedChar()) && inConflictLine();
@@ -299,7 +308,8 @@ export function Board(props: BoardProps) {
                 class={`tile ${getWallClasses(tile)}`}
                 classList={{
                   'is-blocked': Boolean(tile.blocked),
-                  'is-eliminated': !tile.blocked && cellState().eliminated && !placedChar(),
+                  'is-eliminated': isEliminated(),
+                  'is-add-locked': isAddLocked(),
                   'is-ripple-eliminating': isRippleEliminating(),
                   'is-conflict-line': !tile.blocked && inConflictLine(),
                   'is-conflict': hasConflict(),
@@ -349,7 +359,6 @@ export function Board(props: BoardProps) {
                   {(sprite) => (
                     <div
                       class={`tile-floor-feature tile-floor-feature-${tile.feature}`}
-                      classList={{ 'is-under-token': Boolean(placedChar()) }}
                       title={FEATURE_LABELS[tile.feature!]}
                     >
                       <TileSprite sprite={sprite()} class="tile-feature-sprite" />
@@ -363,14 +372,21 @@ export function Board(props: BoardProps) {
                       class="token"
                       classList={{
                         'is-victim': ch().role === 'victim',
-                        'is-selected-char': ch().id === props.selectedCharId,
                         'is-hovered-token': isHighlightedToken(),
                         'is-just-finalized': isJustFinalized(),
                       }}
                       style={{ '--char-color': props.characterColors[ch().id] }}
                     >
-                      <span class="token-initial">{ch().initial}</span>
-                      <span class="token-name">{ch().name}</span>
+                      <svg class="token-letter" viewBox="0 0 64 64" aria-hidden="true">
+                        <text
+                          x="32"
+                          y="34"
+                          text-anchor="middle"
+                          dominant-baseline="central"
+                        >
+                          {ch().initial}
+                        </text>
+                      </svg>
                       <Show when={isSolvedKiller()}>
                         <span class="token-badge token-badge-killer">Killer</span>
                       </Show>
@@ -381,14 +397,23 @@ export function Board(props: BoardProps) {
                   )}
                 </Show>
 
-                <Show when={!tile.blocked && !placedChar() && cellState().eliminated}>
-                  <span
+                <Show when={isEliminated()}>
+                  <svg
                     class="tile-x-mark"
                     classList={{ 'is-animated': isRippleEliminating() }}
+                    viewBox="0 0 100 100"
+                    preserveAspectRatio="none"
                     aria-hidden="true"
                   >
-                    ×
-                  </span>
+                    <g class="tile-x-halo">
+                      <line x1="6" y1="6" x2="94" y2="94" />
+                      <line x1="94" y1="6" x2="6" y2="94" />
+                    </g>
+                    <g class="tile-x-stroke">
+                      <line x1="6" y1="6" x2="94" y2="94" />
+                      <line x1="94" y1="6" x2="6" y2="94" />
+                    </g>
+                  </svg>
                 </Show>
 
                 <Show

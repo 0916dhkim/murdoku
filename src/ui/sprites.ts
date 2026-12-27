@@ -82,10 +82,6 @@ const FEATURE_SPRITES: Record<TileFeature, SpriteRef> = {
 const TABLE_LEFT_SPRITE: SpriteRef = { sheet: 'indoors', col: 3, row: 9 };
 const TABLE_RIGHT_SPRITE: SpriteRef = { sheet: 'indoors', col: 4, row: 9 };
 
-export function getLegendFeatureSprite(feature: TileFeature): SpriteRef {
-  return FEATURE_SPRITES[feature];
-}
-
 export function getTileFeatureSprite(puzzle: PuzzleDef, tile: TileDef): SpriteRef | null {
   if (!tile.feature) return null;
 

@@ -5,7 +5,7 @@ import {
   eraseCell,
   finalizeCharacterPlacement,
   getPlacements,
-  removeCharacterPlacement,
+  hasBoardContent,
   setCellEliminated,
   submitBoard,
   tapGuestTile,
@@ -19,13 +19,12 @@ import {
   getRoomLabelCoords,
 } from './ui/presentation';
 import type { ToolMode } from './ui/presentation';
-import { getLegendFeatureSprite, getRoomFloorSprites } from './ui/sprites';
+import { getRoomFloorSprites } from './ui/sprites';
 import { Board } from './components/Board';
 import type { FinalizeRipple } from './components/Board';
 import { SuspectPanel } from './components/SuspectPanel';
 import { Toolbar } from './components/Toolbar';
 import { SolvedBanner } from './components/SolvedBanner';
-import { TileSprite } from './components/TileSprite';
 
 export function App() {
   const puzzle = case01;
@@ -73,6 +72,7 @@ export function App() {
     return map;
   });
   const placedCount = createMemo(() => Object.keys(placements()).length);
+  const canReset = createMemo(() => hasBoardContent(board()));
   const canSubmit = createMemo(() => placedCount() === puzzle.characters.length);
   const conflicts = createMemo(() => getRowColConflicts(placements()));
 
@@ -157,10 +157,6 @@ export function App() {
     }
   };
 
-  const handleRemovePlacement = (charId: CharacterId) => {
-    applyTransition(removeCharacterPlacement(board(), charId));
-  };
-
   const handleSubmit = () => {
     setSubmission(submitBoard(puzzle, board()));
   };
@@ -176,7 +172,7 @@ export function App() {
   };
 
   const handleReset = () => {
-    if (Object.keys(board()).length > 0) {
+    if (hasBoardContent(board())) {
       setHistory((h) => [...h.slice(-99), board()]);
     }
     clearRipple();
@@ -293,6 +289,7 @@ export function App() {
           <Toolbar
             toolMode={toolMode()}
             canUndo={history().length > 0}
+            canReset={canReset()}
             canSubmit={canSubmit()}
             isSolved={Boolean(solvedOutcome())}
             placedCount={placedCount()}
@@ -322,36 +319,6 @@ export function App() {
             onCellDragPaint={handleCellDragPaint}
             onCellRightClick={handleCellRightClick}
           />
-
-          <div class="map-legend" aria-label="Map legend">
-            <div class="legend-group">
-              <span class="legend-heading">Standable</span>
-              <span class="legend-item">
-                <TileSprite sprite={getLegendFeatureSprite('chair')} class="legend-sprite" /> Chair
-              </span>
-              <span class="legend-item">
-                <TileSprite sprite={getLegendFeatureSprite('rug')} class="legend-sprite" /> Rug
-              </span>
-            </div>
-            <div class="legend-group">
-              <span class="legend-heading">Blocked</span>
-              <span class="legend-item">
-                <TileSprite sprite={getLegendFeatureSprite('desk')} class="legend-sprite" /> Desk
-              </span>
-              <span class="legend-item">
-                <TileSprite sprite={getLegendFeatureSprite('table')} class="legend-sprite" /> Dining
-                Table
-              </span>
-              <span class="legend-item">
-                <TileSprite sprite={getLegendFeatureSprite('fireplace')} class="legend-sprite" />{' '}
-                Fireplace
-              </span>
-              <span class="legend-item">
-                <TileSprite sprite={getLegendFeatureSprite('fountain')} class="legend-sprite" />{' '}
-                Fountain
-              </span>
-            </div>
-          </div>
         </div>
 
         <SuspectPanel
@@ -363,7 +330,6 @@ export function App() {
           solvedVictimId={solvedOutcome()?.victim.id ?? null}
           onSelectCharacter={handleSelectCharacter}
           onHoverCharacter={setHoveredCharId}
-          onRemovePlacement={handleRemovePlacement}
         />
       </main>
     </div>

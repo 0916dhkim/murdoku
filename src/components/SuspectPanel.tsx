@@ -11,7 +11,6 @@ interface SuspectPanelProps {
   solvedVictimId: CharacterId | null;
   onSelectCharacter: (id: CharacterId) => void;
   onHoverCharacter: (id: CharacterId | null) => void;
-  onRemovePlacement: (id: CharacterId) => void;
 }
 
 export function SuspectPanel(props: SuspectPanelProps) {
@@ -71,18 +70,6 @@ export function SuspectPanel(props: SuspectPanelProps) {
                     <p class="suspect-clue">{getCharacterClueText(ch)}</p>
                   </div>
                 </button>
-
-                <Show when={roomName()}>
-                  <button
-                    type="button"
-                    class="remove-placed-btn"
-                    title={`Remove ${ch.name} from the board`}
-                    aria-label={`Remove ${ch.name} from the board`}
-                    onClick={() => props.onRemovePlacement(ch.id)}
-                  >
-                    ×
-                  </button>
-                </Show>
               </li>
             );
           }}

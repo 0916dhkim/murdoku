@@ -76,6 +76,7 @@ export function getPlacements(
 
 /**
  * Default tap interaction for a guest tile:
+ * - Ignored on blocked or eliminated (X) tiles.
  * - If this guest is already finalized here, un-finalize them.
  * - If another guest is finalized here, ignore to prevent accidental overwrite.
  * - Otherwise toggle a candidate note for this guest on the tile.
@@ -94,6 +95,10 @@ export function tapGuestTile(
   const key = coordKey(row, col);
   const current = board[key] ?? createEmptyCell();
 
+  if (current.eliminated) {
+    return { board, changed: false };
+  }
+
   if (current.placed === characterId) {
     const draft = cloneBoard(board);
     draft[key] = { ...current, placed: null };
@@ -110,6 +115,7 @@ export function tapGuestTile(
 /**
  * Finalizes (locks) a character's position on a tile, removing them from any prior tile
  * and crossing out all other open, unoccupied tiles in the same row and column.
+ * Ignored on blocked or eliminated (X) tiles.
  */
 export function finalizeCharacterPlacement(
   puzzle: PuzzleDef,
@@ -124,7 +130,7 @@ export function finalizeCharacterPlacement(
 
   const key = coordKey(row, col);
   const existing = board[key] ?? createEmptyCell();
-  if (existing.placed === characterId) {
+  if (existing.eliminated || existing.placed === characterId) {
     return { board, changed: false };
   }
 
@@ -192,7 +198,7 @@ export function toggleCharacterNote(
 
   const key = coordKey(row, col);
   const current = board[key] ?? createEmptyCell();
-  if (current.placed != null) {
+  if (current.placed != null || current.eliminated) {
     return { board, changed: false };
   }
 
@@ -208,6 +214,15 @@ export function toggleCharacterNote(
     notes,
   };
   return { board: draft, changed: true };
+}
+
+export function hasBoardContent(board: BoardState): boolean {
+  for (const cell of Object.values(board)) {
+    if (cell.placed != null || cell.eliminated || cell.notes.length > 0) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export function setCellEliminated(

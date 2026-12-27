@@ -265,6 +265,23 @@
   border-color: #35312c;
 }
 
+.action-btn-danger {
+  background: var(--accent-danger);
+  border-color: var(--accent-danger);
+  color: #fff;
+}
+
+.action-btn-danger:hover:not(:disabled) {
+  background: #982622;
+  border-color: #982622;
+}
+
+.reset-confirm-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 /* Crime Scene Board */
 .board-frame {
   background: var(--bg-surface);
@@ -360,8 +377,12 @@
   transition: background-color 140ms ease, box-shadow 140ms ease;
 }
 
-.tile:hover:not(:disabled) {
+.tile:hover:not(:disabled):not(.is-add-locked) {
   filter: brightness(1.04);
+}
+
+.tile.is-add-locked {
+  cursor: default;
 }
 
 .tile:focus-visible {
@@ -496,48 +517,21 @@
   filter: drop-shadow(0 1px 1px rgba(31, 29, 26, 0.18));
 }
 
-.tile-floor-feature.is-under-token {
-  inset: auto 4px 4px auto;
-  width: 22px;
-  height: 22px;
-  z-index: 2;
-  background: rgba(255, 253, 248, 0.9);
-  border-radius: 4px;
-  padding: 2px;
-  box-shadow: 0 1px 3px rgba(31, 29, 26, 0.25);
-}
-
-.tile-floor-feature.is-under-token .tile-feature-sprite {
-  width: 100%;
-  height: 100%;
-  filter: none;
-}
-
-/* Character Token */
+/* Character Token (Big outlined initial, no background) */
 .token {
   position: relative;
   z-index: 2;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1px;
-  width: 72%;
-  height: 72%;
-  border-radius: 12px;
-  background: var(--char-color);
-  color: #fff;
-  box-shadow: 0 2px 6px rgba(31, 29, 26, 0.34), 0 0 0 1.5px rgba(255, 255, 255, 0.85);
-  transition: transform 140ms ease, box-shadow 140ms ease;
-}
-
-.token.is-victim {
-  border-radius: 50%;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  transition: transform 140ms ease;
 }
 
 .token.is-hovered-token {
-  transform: scale(1.06);
-  box-shadow: 0 0 0 3px #fff, 0 4px 12px rgba(31, 29, 26, 0.28);
+  transform: scale(1.08);
 }
 
 .token.is-just-finalized {
@@ -546,11 +540,11 @@
 
 @keyframes token-lock {
   0% {
-    transform: scale(0.76);
-    opacity: 0.7;
+    transform: scale(0.72);
+    opacity: 0.65;
   }
   65% {
-    transform: scale(1.09);
+    transform: scale(1.12);
     opacity: 1;
   }
   100% {
@@ -559,31 +553,35 @@
   }
 }
 
-.token-initial {
-  font-size: 1.15rem;
-  font-weight: 800;
-  line-height: 1;
+.token-letter {
+  width: 84%;
+  height: 84%;
+  overflow: visible;
+  filter: drop-shadow(0 2px 3px rgba(31, 29, 26, 0.35));
 }
 
-.token-name {
-  font-size: 0.62rem;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  opacity: 0.94;
-  line-height: 1;
+.token-letter text {
+  font-family: var(--font-sans);
+  font-size: 46px;
+  font-weight: 900;
+  fill: var(--char-color);
+  stroke: #fffdf8;
+  stroke-width: 9px;
+  stroke-linejoin: round;
+  paint-order: stroke fill;
 }
 
 .token-badge {
   position: absolute;
-  bottom: -7px;
-  font-size: 0.56rem;
+  bottom: 4px;
+  font-size: 0.54rem;
   font-weight: 800;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  padding: 2px 5px;
+  padding: 2px 6px;
   border-radius: 999px;
   color: #fff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.32);
 }
 
 .token-badge-killer {
@@ -618,28 +616,38 @@
 }
 
 .tile-x-mark {
-  position: relative;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   z-index: 2;
-  font-size: 1.85rem;
-  font-weight: 500;
-  line-height: 1;
-  color: rgba(31, 29, 26, 0.72);
-  text-shadow: 0 0 6px rgba(255, 253, 248, 0.9), 0 0 2px rgba(255, 253, 248, 0.95);
   pointer-events: none;
 }
 
+.tile-x-halo line {
+  stroke: rgba(255, 253, 248, 0.72);
+  stroke-width: 10;
+  stroke-linecap: round;
+}
+
+.tile-x-stroke line {
+  stroke: rgba(31, 29, 26, 0.58);
+  stroke-width: 5.5;
+  stroke-linecap: round;
+}
+
 .tile-x-mark.is-animated {
-  animation: x-pop 240ms cubic-bezier(0.22, 1.35, 0.36, 1) var(--ripple-delay, 0ms) both;
+  animation: x-pop 240ms cubic-bezier(0.22, 1.3, 0.36, 1) var(--ripple-delay, 0ms) both;
 }
 
 @keyframes x-pop {
   0% {
-    transform: scale(0.3);
+    transform: scale(0.35);
     opacity: 0;
   }
   70% {
-    transform: scale(1.14);
-    opacity: 0.85;
+    transform: scale(1.04);
+    opacity: 0.9;
   }
   100% {
     transform: scale(1);
@@ -651,10 +659,11 @@
   position: relative;
   z-index: 2;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(2, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  align-content: center;
   gap: 3px;
-  width: 82%;
+  width: 78%;
   padding-top: 12px;
   pointer-events: none;
 }
@@ -663,15 +672,16 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.7rem;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  font-size: 0.72rem;
   font-weight: 800;
   color: var(--char-color);
-  background: rgba(255, 253, 248, 0.92);
-  border-radius: 4px;
-  box-shadow: 0 1px 2px rgba(31, 29, 26, 0.16);
+  background: rgba(255, 253, 248, 0.94);
+  border-radius: 6px;
+  box-shadow: 0 1px 2px rgba(31, 29, 26, 0.2);
   opacity: 0;
-  line-height: 1.2;
-  padding: 1px 0;
+  line-height: 1;
 }
 
 .tile-note-item.is-visible {
@@ -722,46 +732,6 @@
   to {
     stroke-dashoffset: 0;
   }
-}
-
-/* Map Legend */
-.map-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 22px;
-  padding: 10px 14px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-md);
-  font-size: 0.8rem;
-  color: var(--ink-secondary);
-}
-
-.legend-group {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-
-.legend-heading {
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--ink-muted);
-}
-
-.legend-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.legend-sprite {
-  width: 18px;
-  height: 18px;
-  flex-shrink: 0;
 }
 
 /* Suspect Panel */
@@ -910,26 +880,6 @@
   border-radius: 5px;
   background: rgba(31, 29, 26, 0.08);
   color: var(--ink-secondary);
-}
-
-.remove-placed-btn {
-  flex-shrink: 0;
-  width: 32px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-left: 1px solid var(--border-hairline);
-  border-top-right-radius: var(--radius-md);
-  border-bottom-right-radius: var(--radius-md);
-  font-size: 1rem;
-  line-height: 1;
-  color: var(--ink-muted);
-  transition: background-color 120ms ease, color 120ms ease;
-}
-
-.remove-placed-btn:hover {
-  background: rgba(181, 49, 44, 0.12);
-  color: var(--accent-danger);
 }
 
 .suspect-clue {

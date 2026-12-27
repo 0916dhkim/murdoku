@@ -7,6 +7,7 @@ import {
   getCellState,
   getPlacements,
   getSolvedOutcome,
+  hasBoardContent,
   removeCharacterPlacement,
   setCellEliminated,
   submitBoard,
@@ -18,17 +19,20 @@ import {
 describe('board game logic', () => {
   it('tapping toggles notes by default, un-finalizes the same guest, and protects other finalized guests', () => {
     let board = createEmptyBoard();
+    expect(hasBoardContent(board)).toBe(false);
 
     // Tap empty tile -> adds note
     const noted = tapGuestTile(case01, board, 0, 1, 'alice');
     expect(noted.changed).toBe(true);
     board = noted.board;
+    expect(hasBoardContent(board)).toBe(true);
     expect(getCellState(board, 0, 1).notes).toEqual(['alice']);
     expect(getCellState(board, 0, 1).placed).toBeNull();
 
     // Tap again -> removes note
     board = tapGuestTile(case01, board, 0, 1, 'alice').board;
     expect(getCellState(board, 0, 1).notes).toEqual([]);
+    expect(hasBoardContent(board)).toBe(false);
 
     // Finalize alice on (0,1)
     board = finalizeCharacterPlacement(case01, board, 0, 1, 'alice').board;
@@ -63,33 +67,47 @@ describe('board game logic', () => {
     expect(getPlacements(case01, board)).toEqual({ alice: { row: 1, col: 2 } });
   });
 
+  it('prevents Add interactions (tap, note, finalize) on eliminated (X) tiles', () => {
+    let board = createEmptyBoard();
+    board = setCellEliminated(case01, board, 0, 0, true).board;
+
+    expect(tapGuestTile(case01, board, 0, 0, 'alice').changed).toBe(false);
+    expect(toggleCharacterNote(case01, board, 0, 0, 'alice').changed).toBe(false);
+    expect(finalizeCharacterPlacement(case01, board, 0, 0, 'alice').changed).toBe(false);
+
+    // Un-eliminating restores normal Add interaction
+    board = setCellEliminated(case01, board, 0, 0, false).board;
+    expect(tapGuestTile(case01, board, 0, 0, 'alice').changed).toBe(true);
+    expect(finalizeCharacterPlacement(case01, board, 0, 0, 'alice').changed).toBe(true);
+  });
+
   it('finalizing a tile crosses out all open unoccupied tiles in the same row and column', () => {
     let board = createEmptyBoard();
-    // Add a note on (0,0) and finalize bruno on (0,3) first to verify notes are preserved and placed guests aren't overwritten
+    // Add a note on (0,0) and pre-mark (0,5) eliminated, plus place bruno at (1,3)
     board = toggleCharacterNote(case01, board, 0, 0, 'clara').board;
-    board = finalizeCharacterPlacement(case01, board, 0, 3, 'bruno').board;
+    board = setCellEliminated(case01, board, 0, 5, true).board;
+    board = finalizeCharacterPlacement(case01, board, 1, 3, 'bruno').board;
 
-    // Now finalize alice at (0,1): row 0 has blocked (0,4) and bruno at (0,3); col 1 is all open (1,1..5,1)
+    // Finalize alice at (0,1): row 0 has open (0,0), (0,2), blocked (0,4), already-X (0,3) & (0,5);
+    // col 1 has open (2,1)..(5,1) and already-X (1,1) from bruno's row 1.
     const res = finalizeCharacterPlacement(case01, board, 0, 1, 'alice');
     expect(res.changed).toBe(true);
 
-    // Row 0 open tiles (0,0), (0,2), (0,5) are eliminated; (0,3) keeps bruno; (0,4) is blocked
     expect(getCellState(res.board, 0, 0).eliminated).toBe(true);
     expect(getCellState(res.board, 0, 0).notes).toEqual(['clara']);
     expect(getCellState(res.board, 0, 2).eliminated).toBe(true);
-    expect(getCellState(res.board, 0, 3).placed).toBe('bruno');
-    expect(getCellState(res.board, 0, 3).eliminated).toBe(false);
     expect(getCellState(res.board, 0, 4).eliminated).toBe(false);
-    expect(getCellState(res.board, 0, 5).eliminated).toBe(true);
+    expect(getCellState(res.board, 1, 3).placed).toBe('bruno');
 
-    // Col 1 open tiles (1,1)..(5,1) are newly eliminated and reported in autoEliminatedKeys
-    for (let r = 1; r < case01.size; r++) {
+    for (let r = 2; r < case01.size; r++) {
       expect(getCellState(res.board, r, 1).eliminated).toBe(true);
       expect(res.autoEliminatedKeys).toContain(`${r},1`);
     }
-    // (0,0) was already eliminated by bruno in row 0, so not re-reported as newly eliminated
-    expect(res.autoEliminatedKeys).not.toContain('0,0');
-    expect(res.autoEliminatedKeys).not.toContain('0,3');
+    expect(res.autoEliminatedKeys).toContain('0,0');
+    expect(res.autoEliminatedKeys).toContain('0,2');
+    // Already eliminated tiles are not re-reported as newly eliminated
+    expect(res.autoEliminatedKeys).not.toContain('0,5');
+    expect(res.autoEliminatedKeys).not.toContain('1,1');
     expect(res.autoEliminatedKeys).not.toContain('0,4');
   });
 
@@ -138,7 +156,7 @@ describe('board game logic', () => {
       totalCount: 6,
     });
 
-    // Place remaining 5 with 2 swapped (clara and dorian swapped -> wrong)
+    // Place remaining 5 with clara and dorian swapped -> wrong
     board = finalizeCharacterPlacement(case01, board, 1, 3, 'bruno').board;
     board = finalizeCharacterPlacement(case01, board, 4, 5, 'clara').board;
     board = finalizeCharacterPlacement(case01, board, 3, 2, 'dorian').board;
