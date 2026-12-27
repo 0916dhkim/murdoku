@@ -1,0 +1,31 @@
+:root {
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-serif: Georgia, 'Iowan Old Style', 'Palatino Linotype', Palatino, serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --bg-page: #f5f2ea;
+  --bg-surface: #fffdf8;
+  --bg-subtle: #ede8dc;
+  --bg-blocked: #dfd9cb;
+
+  --ink-primary: #1f1d1a;
+  --ink-secondary: #5c564d;
+  --ink-muted: #8a8275;
+
+  --border-hairline: rgba(31, 29, 26, 0.13);
+  --border-medium: rgba(31, 29, 26, 0.24);
+  --wall-color: #2c2823;
+
+  --accent-primary: #1f1d1a;
+  --accent-danger: #b5312c;
+  --accent-danger-soft: rgba(181, 49, 44, 0.12);
+  --accent-success: #256448;
+  --accent-success-soft: #e6f2ec;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+
+  --shadow-sm: 0 1px 2px rgba(31, 29, 26, 0.06);
+  --shadow-md: 0 4px 16px rgba(31, 29, 26, 0.08);
+}

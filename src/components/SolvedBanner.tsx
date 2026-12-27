@@ -1,0 +1,39 @@
+import type { CharacterDef, RoomDef } from '../game/types';
+
+interface SolvedBannerProps {
+  killer: CharacterDef;
+  victim: CharacterDef;
+  room: RoomDef;
+  onReset: () => void;
+}
+
+export function SolvedBanner(props: SolvedBannerProps) {
+  return (
+    <section class="solved-banner" role="status" aria-live="polite">
+      <div class="solved-kicker">Case Solved</div>
+      <div class="solved-headline">
+        <strong>{props.killer.name}</strong> killed <strong>{props.victim.name}</strong> in the{' '}
+        <strong>{props.room.name}</strong>.
+      </div>
+      <div class="solved-pair">
+        <div class="solved-card" style={{ '--char-color': props.killer.color }}>
+          <span class="solved-avatar">{props.killer.initial}</span>
+          <div>
+            <div class="solved-role">Killer</div>
+            <div class="solved-name">{props.killer.name}</div>
+          </div>
+        </div>
+        <div class="solved-card" style={{ '--char-color': props.victim.color }}>
+          <span class="solved-avatar">{props.victim.initial}</span>
+          <div>
+            <div class="solved-role">Victim</div>
+            <div class="solved-name">{props.victim.name}</div>
+          </div>
+        </div>
+        <button type="button" class="action-btn solved-reset-btn" onClick={props.onReset}>
+          Play Again
+        </button>
+      </div>
+    </section>
+  );
+}
