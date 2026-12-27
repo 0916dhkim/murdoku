@@ -276,12 +276,6 @@
   border-color: #982622;
 }
 
-.reset-confirm-group {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
 /* Crime Scene Board */
 .board-frame {
   background: var(--bg-surface);
@@ -382,7 +376,7 @@
 }
 
 .tile.is-add-locked {
-  cursor: default;
+  cursor: not-allowed;
 }
 
 .tile:focus-visible {
@@ -853,6 +847,26 @@
   color: var(--ink-primary);
 }
 
+.gender-indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.gender-male {
+  background: rgba(43, 108, 176, 0.12);
+  color: #245d8f;
+}
+
+.gender-female {
+  background: rgba(166, 58, 90, 0.12);
+  color: #9b3152;
+}
+
 .role-pill {
   font-size: 0.66rem;
   font-weight: 700;
@@ -886,6 +900,72 @@
   font-size: 0.86rem;
   color: var(--ink-secondary);
   line-height: 1.38;
+}
+
+/* Modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(31, 29, 26, 0.45);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  animation: modal-fade 140ms ease-out both;
+}
+
+@keyframes modal-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.modal-dialog {
+  width: 100%;
+  max-width: 380px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  padding: 22px 24px 20px;
+  box-shadow: 0 18px 48px rgba(31, 29, 26, 0.24);
+  animation: modal-pop 160ms cubic-bezier(0.22, 1.15, 0.36, 1) both;
+}
+
+@keyframes modal-pop {
+  from {
+    transform: scale(0.95) translateY(6px);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
+.modal-title {
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  margin-bottom: 8px;
+}
+
+.modal-desc {
+  font-size: 0.9rem;
+  color: var(--ink-secondary);
+  line-height: 1.45;
+  margin-bottom: 20px;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
 }
 
 /* Responsive */

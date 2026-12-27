@@ -5,6 +5,7 @@ export type Coord = {
 
 export type RoomId = string;
 export type CharacterId = string;
+export type Gender = 'male' | 'female';
 
 export type TileFeature =
   | 'rug'
@@ -43,6 +44,7 @@ export interface CharacterDef {
   id: CharacterId;
   name: string;
   initial: string;
+  gender: Gender;
   role: 'suspect' | 'victim';
   clueText: string;
   /**

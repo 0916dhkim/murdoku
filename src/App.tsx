@@ -25,6 +25,7 @@ import type { FinalizeRipple } from './components/Board';
 import { SuspectPanel } from './components/SuspectPanel';
 import { Toolbar } from './components/Toolbar';
 import { SolvedBanner } from './components/SolvedBanner';
+import { ResetModal } from './components/ResetModal';
 
 export function App() {
   const puzzle = case01;
@@ -42,6 +43,7 @@ export function App() {
   const [submission, setSubmission] = createSignal<SubmissionResult | null>(null);
   const [finalizeRipple, setFinalizeRipple] = createSignal<FinalizeRipple | null>(null);
   const [showRules, setShowRules] = createSignal(false);
+  const [showResetModal, setShowResetModal] = createSignal(false);
 
   let rippleCounter = 0;
   let rippleTimer: number | null = null;
@@ -177,10 +179,12 @@ export function App() {
     }
     clearRipple();
     setSubmission(null);
+    setShowResetModal(false);
     setBoard(createEmptyBoard());
   };
 
   const handleKeyDown = (e: KeyboardEvent) => {
+    if (showResetModal()) return;
     const target = e.target as HTMLElement | null;
     if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
       return;
@@ -296,7 +300,7 @@ export function App() {
             totalCount={puzzle.characters.length}
             onSelectMode={setToolMode}
             onUndo={handleUndo}
-            onReset={handleReset}
+            onRequestReset={() => setShowResetModal(true)}
             onSubmit={handleSubmit}
           />
 
@@ -332,6 +336,13 @@ export function App() {
           onHoverCharacter={setHoveredCharId}
         />
       </main>
+
+      <Show when={showResetModal()}>
+        <ResetModal
+          onCancel={() => setShowResetModal(false)}
+          onConfirm={handleReset}
+        />
+      </Show>
     </div>
   );
 }

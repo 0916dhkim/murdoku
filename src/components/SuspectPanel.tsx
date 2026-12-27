@@ -1,5 +1,5 @@
 import { For, Show } from 'solid-js';
-import type { CharacterDef, CharacterId } from '../game/types';
+import type { CharacterDef, CharacterId, Gender } from '../game/types';
 import { getCharacterClueText } from '../game/solver';
 
 interface SuspectPanelProps {
@@ -11,6 +11,42 @@ interface SuspectPanelProps {
   solvedVictimId: CharacterId | null;
   onSelectCharacter: (id: CharacterId) => void;
   onHoverCharacter: (id: CharacterId | null) => void;
+}
+
+function GenderBadge(props: { gender: Gender }) {
+  return (
+    <span
+      class={`gender-indicator gender-${props.gender}`}
+      title={props.gender === 'male' ? 'Male' : 'Female'}
+      aria-label={props.gender === 'male' ? 'Male' : 'Female'}
+    >
+      <svg
+        width="12"
+        height="12"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        {props.gender === 'male' ? (
+          <>
+            <circle cx="6.5" cy="9.5" r="4" />
+            <path d="M9.5 6.5L13.5 2.5" />
+            <path d="M10 2.5h3.5V6" />
+          </>
+        ) : (
+          <>
+            <circle cx="8" cy="5.8" r="3.8" />
+            <path d="M8 9.6v4.6" />
+            <path d="M5.6 12h4.8" />
+          </>
+        )}
+      </svg>
+    </span>
+  );
 }
 
 export function SuspectPanel(props: SuspectPanelProps) {
@@ -57,6 +93,7 @@ export function SuspectPanel(props: SuspectPanelProps) {
                   <div class="suspect-info">
                     <div class="suspect-name-row">
                       <span class="suspect-name">{ch.name}</span>
+                      <GenderBadge gender={ch.gender} />
                       <Show when={ch.role === 'victim'}>
                         <span class="role-pill role-pill-victim">Victim</span>
                       </Show>

@@ -1,4 +1,3 @@
-import { Show, createEffect, createSignal } from 'solid-js';
 import type { ToolMode } from '../ui/presentation';
 
 interface ToolbarProps {
@@ -11,7 +10,7 @@ interface ToolbarProps {
   totalCount: number;
   onSelectMode: (mode: ToolMode) => void;
   onUndo: () => void;
-  onReset: () => void;
+  onRequestReset: () => void;
   onSubmit: () => void;
 }
 
@@ -22,19 +21,6 @@ const MODES: { id: ToolMode; label: string; shortcut: string; hint: string }[] =
 ];
 
 export function Toolbar(props: ToolbarProps) {
-  const [confirmingReset, setConfirmingReset] = createSignal(false);
-
-  createEffect(() => {
-    if (!props.canReset) {
-      setConfirmingReset(false);
-    }
-  });
-
-  const handleConfirmReset = () => {
-    setConfirmingReset(false);
-    props.onReset();
-  };
-
   return (
     <div class="toolbar">
       <div class="toolbar-modes" role="group" aria-label="Board tools">
@@ -61,55 +47,25 @@ export function Toolbar(props: ToolbarProps) {
           type="button"
           class="action-btn"
           disabled={!props.canUndo}
-          onClick={() => {
-            setConfirmingReset(false);
-            props.onUndo();
-          }}
+          onClick={props.onUndo}
           title="Undo (Ctrl/Cmd+Z)"
         >
           Undo
         </button>
-
-        <Show
-          when={confirmingReset()}
-          fallback={
-            <button
-              type="button"
-              class="action-btn action-btn-muted"
-              disabled={!props.canReset}
-              onClick={() => setConfirmingReset(true)}
-              title="Clear the entire board"
-            >
-              Reset
-            </button>
-          }
+        <button
+          type="button"
+          class="action-btn action-btn-muted"
+          disabled={!props.canReset}
+          onClick={props.onRequestReset}
+          title="Clear the entire board"
         >
-          <span class="reset-confirm-group" role="group" aria-label="Confirm board reset">
-            <button
-              type="button"
-              class="action-btn action-btn-danger"
-              onClick={handleConfirmReset}
-            >
-              Confirm Reset
-            </button>
-            <button
-              type="button"
-              class="action-btn action-btn-muted"
-              onClick={() => setConfirmingReset(false)}
-            >
-              Cancel
-            </button>
-          </span>
-        </Show>
-
+          Reset
+        </button>
         <button
           type="button"
           class="action-btn action-btn-primary"
           disabled={!props.canSubmit || props.isSolved}
-          onClick={() => {
-            setConfirmingReset(false);
-            props.onSubmit();
-          }}
+          onClick={props.onSubmit}
           title={
             props.canSubmit
               ? 'Submit your finalized board'
