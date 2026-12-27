@@ -1,0 +1,113 @@
+import indoorsSheetUrl from '../assets/kenney/roguelikeIndoor_transparent.png';
+import dungeonSheetUrl from '../assets/kenney/roguelikeDungeon_transparent.png';
+import type { PuzzleDef, RoomId, TileDef, TileFeature } from '../game/types';
+import { getTile } from '../game/solver';
+
+export type SheetId = 'indoors' | 'dungeon';
+
+export interface SheetMeta {
+  url: string;
+  width: number;
+  height: number;
+  tileSize: number;
+  stride: number;
+}
+
+export interface SpriteRef {
+  sheet: SheetId;
+  col: number;
+  row: number;
+}
+
+export const SHEETS: Record<SheetId, SheetMeta> = {
+  indoors: {
+    url: indoorsSheetUrl,
+    width: 458,
+    height: 305,
+    tileSize: 16,
+    stride: 17,
+  },
+  dungeon: {
+    url: dungeonSheetUrl,
+    width: 492,
+    height: 305,
+    tileSize: 16,
+    stride: 17,
+  },
+};
+
+export const FEATURE_LABELS: Record<TileFeature, string> = {
+  chair: 'Chair',
+  rug: 'Rug',
+  fireplace: 'Fireplace',
+  fountain: 'Fountain',
+  desk: 'Desk',
+  table: 'Dining Table',
+};
+
+const FLOOR_BY_ROOM_ID: Record<string, SpriteRef> = {
+  library: { sheet: 'indoors', col: 24, row: 1 },
+  conservatory: { sheet: 'indoors', col: 24, row: 5 },
+  study: { sheet: 'dungeon', col: 17, row: 15 },
+  dining: { sheet: 'dungeon', col: 17, row: 11 },
+  lounge: { sheet: 'dungeon', col: 17, row: 13 },
+};
+
+const FLOOR_FALLBACKS: SpriteRef[] = [
+  { sheet: 'indoors', col: 24, row: 1 },
+  { sheet: 'indoors', col: 24, row: 5 },
+  { sheet: 'dungeon', col: 17, row: 15 },
+  { sheet: 'dungeon', col: 17, row: 11 },
+  { sheet: 'dungeon', col: 17, row: 13 },
+  { sheet: 'dungeon', col: 20, row: 11 },
+];
+
+export function getRoomFloorSprites(puzzle: PuzzleDef): Record<RoomId, SpriteRef> {
+  const result: Record<RoomId, SpriteRef> = {};
+  puzzle.rooms.forEach((room, idx) => {
+    result[room.id] = FLOOR_BY_ROOM_ID[room.id] ?? FLOOR_FALLBACKS[idx % FLOOR_FALLBACKS.length];
+  });
+  return result;
+}
+
+const FEATURE_SPRITES: Record<TileFeature, SpriteRef> = {
+  chair: { sheet: 'indoors', col: 0, row: 2 },
+  rug: { sheet: 'indoors', col: 17, row: 15 },
+  desk: { sheet: 'indoors', col: 2, row: 15 },
+  table: { sheet: 'indoors', col: 0, row: 11 },
+  fireplace: { sheet: 'dungeon', col: 13, row: 17 },
+  fountain: { sheet: 'dungeon', col: 3, row: 15 },
+};
+
+const TABLE_LEFT_SPRITE: SpriteRef = { sheet: 'indoors', col: 3, row: 9 };
+const TABLE_RIGHT_SPRITE: SpriteRef = { sheet: 'indoors', col: 4, row: 9 };
+
+export function getLegendFeatureSprite(feature: TileFeature): SpriteRef {
+  return FEATURE_SPRITES[feature];
+}
+
+export function getTileFeatureSprite(puzzle: PuzzleDef, tile: TileDef): SpriteRef | null {
+  if (!tile.feature) return null;
+
+  if (tile.feature === 'table') {
+    const left = getTile(puzzle, tile.row, tile.col - 1);
+    const right = getTile(puzzle, tile.row, tile.col + 1);
+    const hasRightTable = right?.feature === 'table' && right.roomId === tile.roomId;
+    const hasLeftTable = left?.feature === 'table' && left.roomId === tile.roomId;
+
+    if (hasRightTable && !hasLeftTable) return TABLE_LEFT_SPRITE;
+    if (hasLeftTable && !hasRightTable) return TABLE_RIGHT_SPRITE;
+  }
+
+  return FEATURE_SPRITES[tile.feature];
+}
+
+export function isConnectedTableEdge(
+  puzzle: PuzzleDef,
+  tile: TileDef,
+  side: 'left' | 'right',
+): boolean {
+  if (tile.feature !== 'table') return false;
+  const neighbor = getTile(puzzle, tile.row, side === 'left' ? tile.col - 1 : tile.col + 1);
+  return Boolean(neighbor && neighbor.feature === 'table' && neighbor.roomId === tile.roomId);
+}

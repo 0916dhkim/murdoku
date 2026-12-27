@@ -16,20 +16,20 @@ import { getClueHighlights, getRowColConflicts, getTile } from './game/solver';
 import type { BoardState, CharacterId } from './game/types';
 import {
   getCharacterColors,
-  getRoomColors,
   getRoomLabelCoords,
 } from './ui/presentation';
 import type { ToolMode } from './ui/presentation';
+import { getLegendFeatureSprite, getRoomFloorSprites } from './ui/sprites';
 import { Board } from './components/Board';
 import type { FinalizeRipple } from './components/Board';
 import { SuspectPanel } from './components/SuspectPanel';
 import { Toolbar } from './components/Toolbar';
 import { SolvedBanner } from './components/SolvedBanner';
-import { FeatureIcon } from './components/FeatureIcon';
+import { TileSprite } from './components/TileSprite';
 
 export function App() {
   const puzzle = case01;
-  const roomColors = getRoomColors(puzzle);
+  const roomFloorSprites = getRoomFloorSprites(puzzle);
   const roomLabelCoords = getRoomLabelCoords(puzzle);
   const characterColors = getCharacterColors(puzzle);
 
@@ -306,7 +306,7 @@ export function App() {
           <Board
             puzzle={puzzle}
             board={board()}
-            roomColors={roomColors}
+            roomFloorSprites={roomFloorSprites}
             roomLabelCoords={roomLabelCoords}
             characterColors={characterColors}
             selectedCharId={selectedCharId()}
@@ -327,25 +327,28 @@ export function App() {
             <div class="legend-group">
               <span class="legend-heading">Standable</span>
               <span class="legend-item">
-                <FeatureIcon feature="chair" size={15} /> Chair
+                <TileSprite sprite={getLegendFeatureSprite('chair')} class="legend-sprite" /> Chair
               </span>
               <span class="legend-item">
-                <FeatureIcon feature="rug" size={15} /> Rug
+                <TileSprite sprite={getLegendFeatureSprite('rug')} class="legend-sprite" /> Rug
               </span>
             </div>
             <div class="legend-group">
               <span class="legend-heading">Blocked</span>
               <span class="legend-item">
-                <FeatureIcon feature="desk" size={15} /> Desk
+                <TileSprite sprite={getLegendFeatureSprite('desk')} class="legend-sprite" /> Desk
               </span>
               <span class="legend-item">
-                <FeatureIcon feature="table" size={15} /> Dining Table
+                <TileSprite sprite={getLegendFeatureSprite('table')} class="legend-sprite" /> Dining
+                Table
               </span>
               <span class="legend-item">
-                <FeatureIcon feature="fireplace" size={15} /> Fireplace
+                <TileSprite sprite={getLegendFeatureSprite('fireplace')} class="legend-sprite" />{' '}
+                Fireplace
               </span>
               <span class="legend-item">
-                <FeatureIcon feature="fountain" size={15} /> Fountain
+                <TileSprite sprite={getLegendFeatureSprite('fountain')} class="legend-sprite" />{' '}
+                Fountain
               </span>
             </div>
           </div>

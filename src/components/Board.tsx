@@ -21,7 +21,13 @@ import {
   HOLD_TO_FINALIZE_MS,
 } from '../ui/presentation';
 import type { ToolMode } from '../ui/presentation';
-import { FEATURE_LABELS, FeatureIcon } from './FeatureIcon';
+import {
+  FEATURE_LABELS,
+  getTileFeatureSprite,
+  isConnectedTableEdge,
+} from '../ui/sprites';
+import type { SpriteRef } from '../ui/sprites';
+import { TileSprite } from './TileSprite';
 
 export interface FinalizeRipple {
   id: number;
@@ -32,7 +38,7 @@ export interface FinalizeRipple {
 interface BoardProps {
   puzzle: PuzzleDef;
   board: BoardState;
-  roomColors: Record<RoomId, string>;
+  roomFloorSprites: Record<RoomId, SpriteRef>;
   roomLabelCoords: Record<RoomId, Coord>;
   characterColors: Record<CharacterId, string>;
   selectedCharId: CharacterId;
@@ -116,6 +122,10 @@ export function Board(props: BoardProps) {
     if (!right || right.roomId !== tile.roomId) classes.push('wall-right');
     if (!bottom || bottom.roomId !== tile.roomId) classes.push('wall-bottom');
     if (!left || left.roomId !== tile.roomId) classes.push('wall-left');
+
+    if (isConnectedTableEdge(props.puzzle, tile, 'left')) classes.push('seam-left-none');
+    if (isConnectedTableEdge(props.puzzle, tile, 'right')) classes.push('seam-right-none');
+
     return classes.join(' ');
   };
 
@@ -237,6 +247,8 @@ export function Board(props: BoardProps) {
           {(tile) => {
             const key = coordKey(tile.row, tile.col);
             const room = () => roomById()[tile.roomId];
+            const floorSprite = () => props.roomFloorSprites[tile.roomId];
+            const featureSprite = () => getTileFeatureSprite(props.puzzle, tile);
             const isLabelCell = () => {
               const anchor = props.roomLabelCoords[tile.roomId];
               return Boolean(anchor && anchor.row === tile.row && anchor.col === tile.col);
@@ -298,7 +310,6 @@ export function Board(props: BoardProps) {
                   'is-clue-landmark': isClueLandmark(),
                 }}
                 style={{
-                  '--room-bg': props.roomColors[tile.roomId],
                   ...(rippleDelay() ? { '--ripple-delay': rippleDelay() } : {}),
                 }}
                 disabled={tile.blocked}
@@ -315,24 +326,35 @@ export function Board(props: BoardProps) {
                 onKeyDown={(e) => handleKeyDown(e, tile)}
                 onContextMenu={(e) => handleContextMenu(e, tile)}
               >
+                <div class="tile-floor-layer" aria-hidden="true">
+                  <TileSprite sprite={floorSprite()} class="tile-floor-texture" />
+                </div>
+
                 <Show when={isLabelCell()}>
                   <span class="tile-room-label">{room().name}</span>
                 </Show>
 
-                <Show when={tile.blocked && tile.feature}>
-                  <div class="tile-fixture" title={FEATURE_LABELS[tile.feature!]}>
-                    <FeatureIcon feature={tile.feature!} size={26} />
-                  </div>
+                <Show when={tile.blocked && featureSprite()}>
+                  {(sprite) => (
+                    <div
+                      class={`tile-fixture tile-fixture-${tile.feature}`}
+                      title={FEATURE_LABELS[tile.feature!]}
+                    >
+                      <TileSprite sprite={sprite()} class="tile-fixture-sprite" />
+                    </div>
+                  )}
                 </Show>
 
-                <Show when={!tile.blocked && tile.feature}>
-                  <div
-                    class="tile-floor-feature"
-                    classList={{ 'is-under-token': Boolean(placedChar()) }}
-                    title={FEATURE_LABELS[tile.feature!]}
-                  >
-                    <FeatureIcon feature={tile.feature!} size={placedChar() ? 14 : 24} />
-                  </div>
+                <Show when={!tile.blocked && featureSprite()}>
+                  {(sprite) => (
+                    <div
+                      class={`tile-floor-feature tile-floor-feature-${tile.feature}`}
+                      classList={{ 'is-under-token': Boolean(placedChar()) }}
+                      title={FEATURE_LABELS[tile.feature!]}
+                    >
+                      <TileSprite sprite={sprite()} class="tile-feature-sprite" />
+                    </div>
+                  )}
                 </Show>
 
                 <Show when={!tile.blocked && placedChar()}>

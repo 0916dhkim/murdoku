@@ -287,6 +287,18 @@
   background: var(--wall-color);
 }
 
+/* Pixel Art Sprites */
+.pixel-sprite {
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.pixel-sprite image {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
 .tile {
   position: relative;
   display: flex;
@@ -298,13 +310,45 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: var(--room-bg);
-  border-top: 1px dashed var(--border-hairline);
-  border-right: 1px dashed var(--border-hairline);
-  border-bottom: 1px dashed var(--border-hairline);
-  border-left: 1px dashed var(--border-hairline);
+  background: var(--bg-page);
+  border-top: 1px solid rgba(31, 29, 26, 0.16);
+  border-right: 1px solid rgba(31, 29, 26, 0.16);
+  border-bottom: 1px solid rgba(31, 29, 26, 0.16);
+  border-left: 1px solid rgba(31, 29, 26, 0.16);
   transition: filter 100ms ease, box-shadow 140ms ease;
   touch-action: none;
+}
+
+.tile.seam-left-none {
+  border-left: none;
+}
+
+.tile.seam-right-none {
+  border-right: none;
+}
+
+.tile-floor-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.tile-floor-layer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 252, 245, 0.18);
+  pointer-events: none;
+}
+
+.tile.is-blocked .tile-floor-layer::after {
+  background: rgba(31, 29, 26, 0.14);
+}
+
+.tile-floor-texture {
+  width: 100%;
+  height: 100%;
 }
 
 .tile::after {
@@ -317,7 +361,7 @@
 }
 
 .tile:hover:not(:disabled) {
-  filter: brightness(0.96);
+  filter: brightness(1.04);
 }
 
 .tile:focus-visible {
@@ -327,40 +371,32 @@
 }
 
 .tile.wall-top {
-  border-top: 2.5px solid var(--wall-color);
+  border-top: 3px solid var(--wall-color);
 }
 
 .tile.wall-right {
-  border-right: 2.5px solid var(--wall-color);
+  border-right: 3px solid var(--wall-color);
 }
 
 .tile.wall-bottom {
-  border-bottom: 2.5px solid var(--wall-color);
+  border-bottom: 3px solid var(--wall-color);
 }
 
 .tile.wall-left {
-  border-left: 2.5px solid var(--wall-color);
+  border-left: 3px solid var(--wall-color);
 }
 
 .tile.is-blocked {
-  background-color: var(--bg-blocked);
-  background-image: repeating-linear-gradient(
-    -45deg,
-    transparent,
-    transparent 6px,
-    rgba(31, 29, 26, 0.06) 6px,
-    rgba(31, 29, 26, 0.06) 10px
-  );
   cursor: not-allowed;
 }
 
 .tile.is-conflict-line::after {
-  background-color: rgba(181, 49, 44, 0.1);
+  background-color: rgba(181, 49, 44, 0.18);
 }
 
 .tile.is-conflict::after {
-  background-color: rgba(181, 49, 44, 0.14);
-  box-shadow: inset 0 0 0 3px rgba(181, 49, 44, 0.8);
+  background-color: rgba(181, 49, 44, 0.22);
+  box-shadow: inset 0 0 0 3px rgba(181, 49, 44, 0.9);
 }
 
 .tile.is-solved-killer::after {
@@ -371,74 +407,116 @@
   box-shadow: inset 0 0 0 3px var(--accent-success);
 }
 
-/* Clue Highlighting on Character Hover */
+/* Clue Highlighting (Always Blue Tint) */
 .tile.is-clue-room::after {
-  background-color: color-mix(in srgb, var(--highlight-color) 11%, transparent);
+  background-color: color-mix(in srgb, var(--highlight-color) 16%, transparent);
 }
 
 .tile.is-clue-candidate::after {
-  background-color: color-mix(in srgb, var(--highlight-color) 22%, transparent);
+  background-color: color-mix(in srgb, var(--highlight-color) 28%, transparent);
   box-shadow: inset 0 0 0 3px var(--highlight-color);
 }
 
 .tile.is-clue-landmark::after {
-  background-color: color-mix(in srgb, var(--highlight-color) 18%, transparent);
+  background-color: color-mix(in srgb, var(--highlight-color) 22%, transparent);
   box-shadow: inset 0 0 0 3px var(--highlight-color);
-}
-
-.tile.is-clue-landmark .tile-fixture {
-  color: var(--highlight-color);
-}
-
-.tile.is-clue-candidate .tile-floor-feature {
-  color: var(--highlight-color);
 }
 
 .tile-room-label {
   position: absolute;
   top: 4px;
-  left: 5px;
-  font-size: 0.62rem;
+  left: 4px;
+  font-size: 0.6rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: rgba(31, 29, 26, 0.56);
+  color: var(--ink-primary);
+  background: rgba(255, 253, 248, 0.88);
+  padding: 2px 5px;
+  border-radius: 4px;
+  box-shadow: 0 1px 2px rgba(31, 29, 26, 0.14);
   pointer-events: none;
-  line-height: 1;
+  line-height: 1.05;
   white-space: nowrap;
   z-index: 2;
 }
 
 /* Fixtures (blocked) & Floor features (standable) */
 .tile-fixture {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #544d43;
+  width: 82%;
+  height: 82%;
   pointer-events: none;
-  transition: color 140ms ease;
+  filter: drop-shadow(0 2px 2px rgba(31, 29, 26, 0.25));
+}
+
+.tile-fixture-table {
+  width: 100%;
+  height: 92%;
+}
+
+.tile-fixture-fountain {
+  width: 90%;
+  height: 90%;
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1.5px rgba(31, 29, 26, 0.28);
+}
+
+.tile-fixture-sprite {
+  width: 100%;
+  height: 100%;
 }
 
 .tile-floor-feature {
   position: absolute;
   inset: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: rgba(31, 29, 26, 0.44);
   pointer-events: none;
   transition: all 140ms ease;
 }
 
+.tile-floor-feature .tile-feature-sprite {
+  width: 70%;
+  height: 70%;
+  filter: drop-shadow(0 1px 2px rgba(31, 29, 26, 0.22));
+}
+
+.tile-floor-feature-rug .tile-feature-sprite {
+  width: 82%;
+  height: 76%;
+  border-radius: 2px;
+  filter: drop-shadow(0 1px 1px rgba(31, 29, 26, 0.18));
+}
+
 .tile-floor-feature.is-under-token {
-  inset: auto 4px 3px auto;
-  color: rgba(31, 29, 26, 0.55);
+  inset: auto 4px 4px auto;
+  width: 22px;
+  height: 22px;
+  z-index: 2;
+  background: rgba(255, 253, 248, 0.9);
+  border-radius: 4px;
+  padding: 2px;
+  box-shadow: 0 1px 3px rgba(31, 29, 26, 0.25);
+}
+
+.tile-floor-feature.is-under-token .tile-feature-sprite {
+  width: 100%;
+  height: 100%;
+  filter: none;
 }
 
 /* Character Token */
 .token {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -449,7 +527,7 @@
   border-radius: 12px;
   background: var(--char-color);
   color: #fff;
-  box-shadow: 0 2px 6px rgba(31, 29, 26, 0.2);
+  box-shadow: 0 2px 6px rgba(31, 29, 26, 0.34), 0 0 0 1.5px rgba(255, 255, 255, 0.85);
   transition: transform 140ms ease, box-shadow 140ms ease;
 }
 
@@ -542,10 +620,11 @@
 .tile-x-mark {
   position: relative;
   z-index: 2;
-  font-size: 1.7rem;
-  font-weight: 300;
+  font-size: 1.85rem;
+  font-weight: 500;
   line-height: 1;
-  color: rgba(31, 29, 26, 0.42);
+  color: rgba(31, 29, 26, 0.72);
+  text-shadow: 0 0 6px rgba(255, 253, 248, 0.9), 0 0 2px rgba(255, 253, 248, 0.95);
   pointer-events: none;
 }
 
@@ -569,12 +648,14 @@
 }
 
 .tile-notes {
+  position: relative;
+  z-index: 2;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   grid-template-rows: repeat(2, 1fr);
-  gap: 2px;
+  gap: 3px;
   width: 82%;
-  padding-top: 10px;
+  padding-top: 12px;
   pointer-events: none;
 }
 
@@ -582,11 +663,15 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 800;
   color: var(--char-color);
+  background: rgba(255, 253, 248, 0.92);
+  border-radius: 4px;
+  box-shadow: 0 1px 2px rgba(31, 29, 26, 0.16);
   opacity: 0;
-  line-height: 1.15;
+  line-height: 1.2;
+  padding: 1px 0;
 }
 
 .tile-note-item.is-visible {
@@ -601,6 +686,7 @@
   z-index: 4;
   pointer-events: none;
   transform: rotate(-90deg);
+  filter: drop-shadow(0 1px 3px rgba(31, 29, 26, 0.3));
   animation: hold-ring-appear 90ms ease-out both;
 }
 
@@ -615,8 +701,8 @@
 
 .hold-ring-track {
   fill: none;
-  stroke: rgba(31, 29, 26, 0.14);
-  stroke-width: 4;
+  stroke: rgba(255, 253, 248, 0.72);
+  stroke-width: 4.5;
 }
 
 .hold-ring-progress {
@@ -669,7 +755,13 @@
 .legend-item {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
+}
+
+.legend-sprite {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
 }
 
 /* Suspect Panel */
