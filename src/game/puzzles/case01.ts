@@ -66,6 +66,7 @@ export const case01: PuzzleDef = {
       initial: 'A',
       role: 'suspect',
       clueText: 'Alice was on a chair in the Library.',
+      referencedRooms: ['library'],
       tileFilter: (tile) => tile.roomId === 'library' && tile.feature === 'chair',
       check: (ctx) => {
         const tile = ctx.tileAt(ctx.placements.alice);
@@ -78,6 +79,7 @@ export const case01: PuzzleDef = {
       initial: 'B',
       role: 'suspect',
       clueText: 'Bruno was on a rug in the Conservatory.',
+      referencedRooms: ['conservatory'],
       tileFilter: (tile) => tile.roomId === 'conservatory' && tile.feature === 'rug',
       check: (ctx) => {
         const tile = ctx.tileAt(ctx.placements.bruno);
@@ -90,6 +92,7 @@ export const case01: PuzzleDef = {
       initial: 'C',
       role: 'suspect',
       clueText: 'Clara was alone in her room, in the same row as the desk.',
+      landmarkFeatures: ['desk'],
       tileFilter: (tile) => tile.row === 3,
       check: (ctx) => {
         const coord = ctx.placements.clara;
@@ -112,6 +115,7 @@ export const case01: PuzzleDef = {
       initial: 'E',
       role: 'suspect',
       clueText: 'Elena was beside the fireplace.',
+      landmarkFeatures: ['fireplace'],
       tileFilter: (tile, puzzle) => isNextToFeature(puzzle, tile, 'fireplace'),
       check: (ctx) => ctx.isNextToFeature(ctx.placements.elena, 'fireplace'),
     },
@@ -121,6 +125,7 @@ export const case01: PuzzleDef = {
       initial: 'V',
       role: 'victim',
       clueText: 'Victor was beside the dining table.',
+      landmarkFeatures: ['table'],
       tileFilter: (tile, puzzle) => isNextToFeature(puzzle, tile, 'table'),
       check: (ctx) => ctx.isNextToFeature(ctx.placements.victor, 'table'),
     },

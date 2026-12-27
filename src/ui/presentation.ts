@@ -2,8 +2,6 @@ import type { CharacterId, Coord, PuzzleDef, RoomId } from '../game/types';
 
 export type ToolMode = 'place' | 'note' | 'eliminate' | 'erase';
 
-export const COL_LABELS = ['A', 'B', 'C', 'D', 'E', 'F'];
-
 const ROOM_PALETTE = [
   '#eef2f7',
   '#ebf5ee',
@@ -23,10 +21,6 @@ const SUSPECT_PALETTE = [
 ];
 
 const VICTIM_COLOR = '#b5312c';
-
-export function formatCoord(coord: Coord): string {
-  return `${COL_LABELS[coord.col] ?? String(coord.col + 1)}${coord.row + 1}`;
-}
 
 export function getRoomColors(puzzle: PuzzleDef): Record<RoomId, string> {
   const colors: Record<RoomId, string> = {};

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { case01 } from './puzzles/case01';
-import { solvePuzzle, validatePlacements } from './solver';
+import { coordKey, getClueHighlights, solvePuzzle, validatePlacements } from './solver';
 
 describe('Case 01: Midnight at Alder Manor', () => {
   it('has exactly one valid solution matching the declared ground truth', () => {
@@ -38,5 +38,29 @@ describe('Case 01: Midnight at Alder Manor', () => {
         `Clue for ${character.name} appears redundant`,
       ).toBeGreaterThan(1);
     }
+  });
+
+  it('computes accurate clue highlights including landmarks, rooms, and every solution coord', () => {
+    for (const character of case01.characters) {
+      const highlights = getClueHighlights(case01, character.id);
+      const sol = case01.solution.placements[character.id];
+      expect(highlights.candidateKeys.has(coordKey(sol.row, sol.col))).toBe(true);
+    }
+
+    const alice = getClueHighlights(case01, 'alice');
+    expect([...alice.roomIds]).toEqual(['library']);
+    expect([...alice.candidateKeys]).toEqual(['0,1', '1,2']);
+
+    const clara = getClueHighlights(case01, 'clara');
+    expect([...clara.landmarkKeys]).toEqual(['3,0']);
+    expect([...clara.candidateKeys]).toEqual(['3,1', '3,2', '3,5']);
+
+    const elena = getClueHighlights(case01, 'elena');
+    expect([...elena.landmarkKeys]).toEqual(['4,0']);
+    expect([...elena.candidateKeys]).toEqual(['4,1', '5,0']);
+
+    const victor = getClueHighlights(case01, 'victor');
+    expect([...victor.landmarkKeys]).toEqual(['3,3', '3,4']);
+    expect([...victor.candidateKeys]).toEqual(['2,3', '2,4', '3,2', '3,5', '4,3', '4,4']);
   });
 });

@@ -12,7 +12,7 @@ import {
   toggleTileMarkOrClearPlacement,
 } from './game/board';
 import type { BoardTransition } from './game/board';
-import { getRowColConflicts, validatePlacements } from './game/solver';
+import { getClueHighlights, getRowColConflicts, getTile, validatePlacements } from './game/solver';
 import type { BoardState, CharacterId } from './game/types';
 import {
   getCharacterColors,
@@ -37,15 +37,36 @@ export function App() {
   const [selectedCharId, setSelectedCharId] = createSignal<CharacterId>(
     puzzle.characters[0].id,
   );
+  const [hoveredCharId, setHoveredCharId] = createSignal<CharacterId | null>(null);
   const [toolMode, setToolMode] = createSignal<ToolMode>('place');
   const [checkedClues, setCheckedClues] = createSignal<Record<CharacterId, boolean>>({});
   const [showRules, setShowRules] = createSignal(false);
 
+  const roomNameById: Record<string, string> = {};
+  for (const room of puzzle.rooms) {
+    roomNameById[room.id] = room.name;
+  }
+
   const placements = createMemo(() => getPlacements(puzzle, board()));
+  const placedRooms = createMemo<Partial<Record<CharacterId, string>>>(() => {
+    const map: Partial<Record<CharacterId, string>> = {};
+    for (const [charId, coord] of Object.entries(placements())) {
+      if (!coord) continue;
+      const tile = getTile(puzzle, coord.row, coord.col);
+      if (tile) {
+        map[charId] = roomNameById[tile.roomId] ?? tile.roomId;
+      }
+    }
+    return map;
+  });
   const placedCount = createMemo(() => Object.keys(placements()).length);
   const conflicts = createMemo(() => getRowColConflicts(placements()));
   const validation = createMemo(() => validatePlacements(puzzle, placements()));
   const solvedOutcome = createMemo(() => getSolvedOutcome(puzzle, board()));
+  const clueHighlights = createMemo(() => {
+    const hovered = hoveredCharId();
+    return hovered ? getClueHighlights(puzzle, hovered) : null;
+  });
 
   const applyTransition = (transition: BoardTransition, recordHistory = true) => {
     if (!transition.changed) return;
@@ -244,6 +265,8 @@ export function App() {
             roomLabelCoords={roomLabelCoords}
             characterColors={characterColors}
             selectedCharId={selectedCharId()}
+            hoveredCharId={hoveredCharId()}
+            clueHighlights={clueHighlights()}
             toolMode={toolMode()}
             conflicts={conflicts()}
             solvedKillerId={solvedOutcome()?.killer.id ?? null}
@@ -285,11 +308,12 @@ export function App() {
           characters={puzzle.characters}
           characterColors={characterColors}
           selectedCharId={selectedCharId()}
-          placements={placements()}
+          placedRooms={placedRooms()}
           checkedClues={checkedClues()}
           solvedKillerId={solvedOutcome()?.killer.id ?? null}
           solvedVictimId={solvedOutcome()?.victim.id ?? null}
           onSelectCharacter={handleSelectCharacter}
+          onHoverCharacter={setHoveredCharId}
           onToggleClueChecked={handleToggleClueChecked}
           onRemovePlacement={handleRemovePlacement}
         />

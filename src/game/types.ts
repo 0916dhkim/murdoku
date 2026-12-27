@@ -46,6 +46,14 @@ export interface CharacterDef {
   role: 'suspect' | 'victim';
   clueText: string;
   /**
+   * Optional rooms explicitly referenced by the clue.
+   */
+  referencedRooms?: RoomId[];
+  /**
+   * Optional tile features (typically blocked landmarks) explicitly referenced by the clue.
+   */
+  landmarkFeatures?: TileFeature[];
+  /**
    * Optional single-character tile filter (unary constraint) for fast pruning.
    * Must be consistent with `check`.
    */
@@ -54,6 +62,12 @@ export interface CharacterDef {
    * Full clue predicate evaluated against a complete board placement.
    */
   check: (ctx: ClueContext) => boolean;
+}
+
+export interface ClueHighlights {
+  candidateKeys: Set<string>;
+  landmarkKeys: Set<string>;
+  roomIds: Set<RoomId>;
 }
 
 export interface PuzzleDef {

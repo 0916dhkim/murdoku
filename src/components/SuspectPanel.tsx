@@ -1,16 +1,16 @@
 import { For, Show } from 'solid-js';
-import type { CharacterDef, CharacterId, Coord } from '../game/types';
-import { formatCoord } from '../ui/presentation';
+import type { CharacterDef, CharacterId } from '../game/types';
 
 interface SuspectPanelProps {
   characters: CharacterDef[];
   characterColors: Record<CharacterId, string>;
   selectedCharId: CharacterId;
-  placements: Partial<Record<CharacterId, Coord>>;
+  placedRooms: Partial<Record<CharacterId, string>>;
   checkedClues: Record<CharacterId, boolean>;
   solvedKillerId: CharacterId | null;
   solvedVictimId: CharacterId | null;
   onSelectCharacter: (id: CharacterId) => void;
+  onHoverCharacter: (id: CharacterId | null) => void;
   onToggleClueChecked: (id: CharacterId) => void;
   onRemovePlacement: (id: CharacterId) => void;
 }
@@ -20,13 +20,13 @@ export function SuspectPanel(props: SuspectPanelProps) {
     <section class="suspect-panel" aria-label="Suspects and clues">
       <div class="panel-header">
         <h2 class="panel-title">Guests &amp; Clues</h2>
-        <span class="panel-subtitle">Select a guest to place or note</span>
+        <span class="panel-subtitle">Hover to highlight clue · click to select</span>
       </div>
 
       <ul class="suspect-list">
         <For each={props.characters}>
           {(ch) => {
-            const coord = () => props.placements[ch.id];
+            const roomName = () => props.placedRooms[ch.id];
             const isSelected = () => props.selectedCharId === ch.id;
             const isChecked = () => Boolean(props.checkedClues[ch.id]);
             const isSolvedKiller = () => props.solvedKillerId === ch.id;
@@ -37,7 +37,7 @@ export function SuspectPanel(props: SuspectPanelProps) {
                 class="suspect-card"
                 classList={{
                   'is-selected': isSelected(),
-                  'is-placed': Boolean(coord()),
+                  'is-placed': Boolean(roomName()),
                   'is-checked': isChecked(),
                   'is-victim': ch.role === 'victim',
                   'is-solved-killer': isSolvedKiller(),
@@ -45,18 +45,15 @@ export function SuspectPanel(props: SuspectPanelProps) {
                 }}
                 style={{ '--char-color': props.characterColors[ch.id] }}
               >
-                <div
+                <button
+                  type="button"
                   class="suspect-main"
-                  role="button"
-                  tabIndex={0}
                   aria-pressed={isSelected()}
                   onClick={() => props.onSelectCharacter(ch.id)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      props.onSelectCharacter(ch.id);
-                    }
-                  }}
+                  onMouseEnter={() => props.onHoverCharacter(ch.id)}
+                  onMouseLeave={() => props.onHoverCharacter(null)}
+                  onFocus={() => props.onHoverCharacter(ch.id)}
+                  onBlur={() => props.onHoverCharacter(null)}
                 >
                   <div class="suspect-avatar" aria-hidden="true">
                     {ch.initial}
@@ -70,25 +67,25 @@ export function SuspectPanel(props: SuspectPanelProps) {
                       <Show when={isSolvedKiller()}>
                         <span class="role-pill role-pill-killer">Killer</span>
                       </Show>
-                      <Show when={coord()}>
-                        {(c) => (
-                          <button
-                            type="button"
-                            class="coord-pill"
-                            title={`Placed at ${formatCoord(c())} — click to remove`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              props.onRemovePlacement(ch.id);
-                            }}
-                          >
-                            {formatCoord(c())} ×
-                          </button>
-                        )}
+                      <Show when={roomName()}>
+                        {(name) => <span class="room-pill">{name()}</span>}
                       </Show>
                     </div>
                     <p class="suspect-clue">{ch.clueText}</p>
                   </div>
-                </div>
+                </button>
+
+                <Show when={roomName()}>
+                  <button
+                    type="button"
+                    class="remove-placed-btn"
+                    title={`Remove ${ch.name} from the board`}
+                    aria-label={`Remove ${ch.name} from the board`}
+                    onClick={() => props.onRemovePlacement(ch.id)}
+                  >
+                    ×
+                  </button>
+                </Show>
 
                 <button
                   type="button"

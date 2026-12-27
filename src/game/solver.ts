@@ -1,6 +1,7 @@
 import type {
   CharacterId,
   ClueContext,
+  ClueHighlights,
   Coord,
   PlacementMap,
   PuzzleDef,
@@ -280,4 +281,38 @@ export function solvePuzzle(
 
   backtrack(0);
   return solutions;
+}
+
+export function getClueHighlights(
+  puzzle: PuzzleDef,
+  characterId: CharacterId,
+): ClueHighlights {
+  const candidateKeys = new Set<string>();
+  const landmarkKeys = new Set<string>();
+  const roomIds = new Set<RoomId>();
+
+  const character = puzzle.characters.find((c) => c.id === characterId);
+  if (!character) {
+    return { candidateKeys, landmarkKeys, roomIds };
+  }
+
+  for (const roomId of character.referencedRooms ?? []) {
+    roomIds.add(roomId);
+  }
+
+  const landmarkFeatures = new Set(character.landmarkFeatures ?? []);
+
+  for (const tile of puzzle.tiles) {
+    const key = coordKey(tile.row, tile.col);
+
+    if (tile.feature && landmarkFeatures.has(tile.feature)) {
+      landmarkKeys.add(key);
+    }
+
+    if (!tile.blocked && character.tileFilter?.(tile, puzzle)) {
+      candidateKeys.add(key);
+    }
+  }
+
+  return { candidateKeys, landmarkKeys, roomIds };
 }

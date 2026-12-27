@@ -3,6 +3,7 @@ import type {
   BoardState,
   CharacterDef,
   CharacterId,
+  ClueHighlights,
   Coord,
   PuzzleDef,
   RoomDef,
@@ -10,9 +11,8 @@ import type {
   TileDef,
 } from '../game/types';
 import { getCellState } from '../game/board';
-import { getTile } from '../game/solver';
+import { coordKey, getTile } from '../game/solver';
 import type { ConflictSet } from '../game/solver';
-import { COL_LABELS, formatCoord } from '../ui/presentation';
 import type { ToolMode } from '../ui/presentation';
 import { FEATURE_LABELS, FeatureIcon } from './FeatureIcon';
 
@@ -23,6 +23,8 @@ interface BoardProps {
   roomLabelCoords: Record<RoomId, Coord>;
   characterColors: Record<CharacterId, string>;
   selectedCharId: CharacterId;
+  hoveredCharId: CharacterId | null;
+  clueHighlights: ClueHighlights | null;
   toolMode: ToolMode;
   conflicts: ConflictSet;
   solvedKillerId: CharacterId | null;
@@ -112,174 +114,148 @@ export function Board(props: BoardProps) {
     props.onCellRightClick(tile.row, tile.col);
   };
 
-  const rows = () => Array.from({ length: props.puzzle.size }, (_, i) => i);
-  const cols = () => Array.from({ length: props.puzzle.size }, (_, i) => i);
+  const highlightColor = () =>
+    props.hoveredCharId ? props.characterColors[props.hoveredCharId] : undefined;
 
   return (
     <div class="board-frame">
-      <div class="board-col-headers" aria-hidden="true">
-        <div class="board-corner-spacer" />
-        <For each={cols()}>
-          {(col) => (
-            <div
-              class="board-axis-label"
-              classList={{ 'is-conflict': props.conflicts.cols.has(col) }}
-            >
-              {COL_LABELS[col]}
-            </div>
-          )}
-        </For>
-      </div>
+      <div
+        class="board-grid"
+        style={{
+          '--grid-size': props.puzzle.size,
+          ...(highlightColor() ? { '--highlight-color': highlightColor() } : {}),
+        }}
+        role="grid"
+        aria-label={`${props.puzzle.title} crime scene grid`}
+      >
+        <For each={props.puzzle.tiles}>
+          {(tile) => {
+            const key = coordKey(tile.row, tile.col);
+            const room = () => roomById()[tile.roomId];
+            const isLabelCell = () => {
+              const anchor = props.roomLabelCoords[tile.roomId];
+              return Boolean(anchor && anchor.row === tile.row && anchor.col === tile.col);
+            };
+            const cellState = () => getCellState(props.board, tile.row, tile.col);
+            const placedChar = () => {
+              const id = cellState().placed;
+              return id ? charById()[id] : undefined;
+            };
+            const inConflictLine = () =>
+              props.conflicts.rows.has(tile.row) || props.conflicts.cols.has(tile.col);
+            const hasConflict = () => Boolean(placedChar()) && inConflictLine();
+            const isSolvedKiller = () =>
+              props.solvedKillerId != null && cellState().placed === props.solvedKillerId;
+            const isSolvedVictim = () =>
+              props.solvedVictimId != null && cellState().placed === props.solvedVictimId;
+            const isClueRoom = () => Boolean(props.clueHighlights?.roomIds.has(tile.roomId));
+            const isClueCandidate = () => Boolean(props.clueHighlights?.candidateKeys.has(key));
+            const isClueLandmark = () => Boolean(props.clueHighlights?.landmarkKeys.has(key));
+            const isHoveredToken = () =>
+              props.hoveredCharId != null && cellState().placed === props.hoveredCharId;
 
-      <div class="board-body">
-        <div class="board-row-headers" aria-hidden="true">
-          <For each={rows()}>
-            {(row) => (
-              <div
-                class="board-axis-label"
-                classList={{ 'is-conflict': props.conflicts.rows.has(row) }}
+            return (
+              <button
+                type="button"
+                role="gridcell"
+                class={`tile ${getWallClasses(tile)}`}
+                classList={{
+                  'is-blocked': Boolean(tile.blocked),
+                  'is-eliminated': !tile.blocked && cellState().eliminated && !placedChar(),
+                  'is-conflict-line': !tile.blocked && inConflictLine(),
+                  'is-conflict': hasConflict(),
+                  'is-solved-killer': isSolvedKiller(),
+                  'is-solved-victim': isSolvedVictim(),
+                  'is-clue-room': isClueRoom(),
+                  'is-clue-candidate': isClueCandidate(),
+                  'is-clue-landmark': isClueLandmark(),
+                }}
+                style={{ '--room-bg': props.roomColors[tile.roomId] }}
+                disabled={tile.blocked}
+                aria-label={`${room().name}, row ${tile.row + 1} column ${tile.col + 1}${
+                  tile.feature ? `, ${FEATURE_LABELS[tile.feature]}` : ''
+                }${tile.blocked ? ', blocked' : ''}${
+                  placedChar() ? `, ${placedChar()!.name}` : ''
+                }`}
+                onPointerDown={(e) => handlePointerDown(e, tile)}
+                onPointerEnter={() => handlePointerEnter(tile)}
+                onContextMenu={(e) => handleContextMenu(e, tile)}
               >
-                {row + 1}
-              </div>
-            )}
-          </For>
-        </div>
+                <Show when={isLabelCell()}>
+                  <span class="tile-room-label">{room().name}</span>
+                </Show>
 
-        <div
-          class="board-grid"
-          style={{ '--grid-size': props.puzzle.size }}
-          role="grid"
-          aria-label={`${props.puzzle.title} crime scene grid`}
-        >
-          <For each={props.puzzle.tiles}>
-            {(tile) => {
-              const room = () => roomById()[tile.roomId];
-              const isLabelCell = () => {
-                const anchor = props.roomLabelCoords[tile.roomId];
-                return Boolean(anchor && anchor.row === tile.row && anchor.col === tile.col);
-              };
-              const cellState = () => getCellState(props.board, tile.row, tile.col);
-              const placedChar = () => {
-                const id = cellState().placed;
-                return id ? charById()[id] : undefined;
-              };
-              const hasConflict = () =>
-                Boolean(placedChar()) &&
-                (props.conflicts.rows.has(tile.row) || props.conflicts.cols.has(tile.col));
-              const isSolvedKiller = () =>
-                props.solvedKillerId != null && cellState().placed === props.solvedKillerId;
-              const isSolvedVictim = () =>
-                props.solvedVictimId != null && cellState().placed === props.solvedVictimId;
-              const coordName = formatCoord({ row: tile.row, col: tile.col });
+                <Show when={tile.blocked && tile.feature}>
+                  <div class="tile-fixture" title={FEATURE_LABELS[tile.feature!]}>
+                    <FeatureIcon feature={tile.feature!} size={26} />
+                  </div>
+                </Show>
 
-              return (
-                <button
-                  type="button"
-                  role="gridcell"
-                  class={`tile ${getWallClasses(tile)}`}
-                  classList={{
-                    'is-blocked': Boolean(tile.blocked),
-                    'is-eliminated': !tile.blocked && cellState().eliminated && !placedChar(),
-                    'is-conflict': hasConflict(),
-                    'is-solved-killer': isSolvedKiller(),
-                    'is-solved-victim': isSolvedVictim(),
-                  }}
-                  style={{ '--room-bg': props.roomColors[tile.roomId] }}
-                  disabled={tile.blocked}
-                  aria-label={`${coordName}, ${room().name}${
-                    tile.feature ? `, ${FEATURE_LABELS[tile.feature]}` : ''
-                  }${tile.blocked ? ', blocked' : ''}${
-                    placedChar() ? `, ${placedChar()!.name}` : ''
-                  }`}
-                  onPointerDown={(e) => handlePointerDown(e, tile)}
-                  onPointerEnter={() => handlePointerEnter(tile)}
-                  onContextMenu={(e) => handleContextMenu(e, tile)}
-                >
-                  <Show when={isLabelCell()}>
-                    <span class="tile-room-label">{room().name}</span>
-                  </Show>
+                <Show when={!tile.blocked && tile.feature}>
+                  <div
+                    class="tile-floor-feature"
+                    classList={{ 'is-under-token': Boolean(placedChar()) }}
+                    title={FEATURE_LABELS[tile.feature!]}
+                  >
+                    <FeatureIcon feature={tile.feature!} size={placedChar() ? 14 : 24} />
+                  </div>
+                </Show>
 
-                  <Show when={tile.blocked && tile.feature}>
-                    <div class="tile-fixture" title={FEATURE_LABELS[tile.feature!]}>
-                      <FeatureIcon feature={tile.feature!} size={22} />
-                      <span class="tile-fixture-label">{FEATURE_LABELS[tile.feature!]}</span>
-                    </div>
-                  </Show>
-
-                  <Show when={!tile.blocked && tile.feature}>
+                <Show when={!tile.blocked && placedChar()}>
+                  {(ch) => (
                     <div
-                      class="tile-floor-feature"
-                      classList={{ 'is-under-token': Boolean(placedChar()) }}
-                      title={FEATURE_LABELS[tile.feature!]}
+                      class="token"
+                      classList={{
+                        'is-victim': ch().role === 'victim',
+                        'is-selected-char': ch().id === props.selectedCharId,
+                        'is-hovered-token': isHoveredToken(),
+                      }}
+                      style={{ '--char-color': props.characterColors[ch().id] }}
                     >
-                      <FeatureIcon feature={tile.feature!} size={placedChar() ? 14 : 20} />
-                      <Show
-                        when={
-                          !placedChar() &&
-                          cellState().notes.length === 0 &&
-                          !cellState().eliminated
-                        }
-                      >
-                        <span class="tile-floor-label">{FEATURE_LABELS[tile.feature!]}</span>
+                      <span class="token-initial">{ch().initial}</span>
+                      <span class="token-name">{ch().name}</span>
+                      <Show when={isSolvedKiller()}>
+                        <span class="token-badge token-badge-killer">Killer</span>
+                      </Show>
+                      <Show when={isSolvedVictim()}>
+                        <span class="token-badge token-badge-victim">Victim</span>
                       </Show>
                     </div>
-                  </Show>
+                  )}
+                </Show>
 
-                  <Show when={!tile.blocked && placedChar()}>
-                    {(ch) => (
-                      <div
-                        class="token"
-                        classList={{
-                          'is-victim': ch().role === 'victim',
-                          'is-selected-char': ch().id === props.selectedCharId,
-                        }}
-                        style={{ '--char-color': props.characterColors[ch().id] }}
-                      >
-                        <span class="token-initial">{ch().initial}</span>
-                        <span class="token-name">{ch().name}</span>
-                        <Show when={isSolvedKiller()}>
-                          <span class="token-badge token-badge-killer">Killer</span>
-                        </Show>
-                        <Show when={isSolvedVictim()}>
-                          <span class="token-badge token-badge-victim">Victim</span>
-                        </Show>
-                      </div>
-                    )}
-                  </Show>
+                <Show when={!tile.blocked && !placedChar() && cellState().eliminated}>
+                  <span class="tile-x-mark" aria-hidden="true">
+                    ×
+                  </span>
+                </Show>
 
-                  <Show when={!tile.blocked && !placedChar() && cellState().eliminated}>
-                    <span class="tile-x-mark" aria-hidden="true">
-                      ×
-                    </span>
-                  </Show>
-
-                  <Show
-                    when={
-                      !tile.blocked &&
-                      !placedChar() &&
-                      !cellState().eliminated &&
-                      cellState().notes.length > 0
-                    }
-                  >
-                    <div class="tile-notes">
-                      <For each={props.puzzle.characters}>
-                        {(ch) => (
-                          <span
-                            class="tile-note-item"
-                            classList={{ 'is-visible': cellState().notes.includes(ch.id) }}
-                            style={{ '--char-color': props.characterColors[ch.id] }}
-                          >
-                            {ch.initial}
-                          </span>
-                        )}
-                      </For>
-                    </div>
-                  </Show>
-                </button>
-              );
-            }}
-          </For>
-        </div>
+                <Show
+                  when={
+                    !tile.blocked &&
+                    !placedChar() &&
+                    !cellState().eliminated &&
+                    cellState().notes.length > 0
+                  }
+                >
+                  <div class="tile-notes">
+                    <For each={props.puzzle.characters}>
+                      {(ch) => (
+                        <span
+                          class="tile-note-item"
+                          classList={{ 'is-visible': cellState().notes.includes(ch.id) }}
+                          style={{ '--char-color': props.characterColors[ch.id] }}
+                        >
+                          {ch.initial}
+                        </span>
+                      )}
+                    </For>
+                  </div>
+                </Show>
+              </button>
+            );
+          }}
+        </For>
       </div>
     </div>
   );
