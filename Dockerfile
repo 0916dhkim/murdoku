@@ -1,0 +1,18 @@
+FROM node:24 AS build
+
+RUN npm install -g pnpm@12.4.1
+
+WORKDIR /app
+COPY package.json pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
+
+COPY index.html tsconfig.json vite.config.ts vitest.config.ts ./
+COPY src ./src
+RUN pnpm test && pnpm build
+
+FROM nginx:stable
+
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/dist /usr/share/nginx/html
+
+EXPOSE 80
