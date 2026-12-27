@@ -1,4 +1,4 @@
-import type { ToolMode } from '../game/types';
+import type { ToolMode } from '../ui/presentation';
 
 interface ToolbarProps {
   toolMode: ToolMode;

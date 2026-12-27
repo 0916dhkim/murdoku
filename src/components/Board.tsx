@@ -1,22 +1,27 @@
 import { For, Show, createSignal, onCleanup } from 'solid-js';
 import type {
-  CellMarkState,
+  BoardState,
   CharacterDef,
   CharacterId,
+  Coord,
   PuzzleDef,
   RoomDef,
+  RoomId,
   TileDef,
-  ToolMode,
 } from '../game/types';
-import { coordKey, getTile } from '../game/solver';
+import { getCellState } from '../game/board';
+import { getTile } from '../game/solver';
 import type { ConflictSet } from '../game/solver';
+import { COL_LABELS, formatCoord } from '../ui/presentation';
+import type { ToolMode } from '../ui/presentation';
 import { FEATURE_LABELS, FeatureIcon } from './FeatureIcon';
-
-const COL_LABELS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
 interface BoardProps {
   puzzle: PuzzleDef;
-  cells: Record<string, CellMarkState>;
+  board: BoardState;
+  roomColors: Record<RoomId, string>;
+  roomLabelCoords: Record<RoomId, Coord>;
+  characterColors: Record<CharacterId, string>;
   selectedCharId: CharacterId;
   toolMode: ToolMode;
   conflicts: ConflictSet;
@@ -79,8 +84,8 @@ export function Board(props: BoardProps) {
     if (e.button !== 0 || tile.blocked) return;
 
     if (props.toolMode === 'eliminate') {
-      const current = props.cells[coordKey(tile.row, tile.col)];
-      const action = current?.eliminated ? 'eliminate-remove' : 'eliminate-add';
+      const current = getCellState(props.board, tile.row, tile.col);
+      const action = current.eliminated ? 'eliminate-remove' : 'eliminate-add';
       setDragAction(action);
       props.onCellDragPaint(tile.row, tile.col, action, true);
       return;
@@ -148,12 +153,12 @@ export function Board(props: BoardProps) {
         >
           <For each={props.puzzle.tiles}>
             {(tile) => {
-              const key = coordKey(tile.row, tile.col);
               const room = () => roomById()[tile.roomId];
-              const isLabelCell = () =>
-                room().labelCoord.row === tile.row && room().labelCoord.col === tile.col;
-              const cellState = () =>
-                props.cells[key] ?? { placed: null, eliminated: false, notes: [] };
+              const isLabelCell = () => {
+                const anchor = props.roomLabelCoords[tile.roomId];
+                return Boolean(anchor && anchor.row === tile.row && anchor.col === tile.col);
+              };
+              const cellState = () => getCellState(props.board, tile.row, tile.col);
               const placedChar = () => {
                 const id = cellState().placed;
                 return id ? charById()[id] : undefined;
@@ -165,7 +170,7 @@ export function Board(props: BoardProps) {
                 props.solvedKillerId != null && cellState().placed === props.solvedKillerId;
               const isSolvedVictim = () =>
                 props.solvedVictimId != null && cellState().placed === props.solvedVictimId;
-              const coordName = `${COL_LABELS[tile.col]}${tile.row + 1}`;
+              const coordName = formatCoord({ row: tile.row, col: tile.col });
 
               return (
                 <button
@@ -179,7 +184,7 @@ export function Board(props: BoardProps) {
                     'is-solved-killer': isSolvedKiller(),
                     'is-solved-victim': isSolvedVictim(),
                   }}
-                  style={{ '--room-bg': room().color }}
+                  style={{ '--room-bg': props.roomColors[tile.roomId] }}
                   disabled={tile.blocked}
                   aria-label={`${coordName}, ${room().name}${
                     tile.feature ? `, ${FEATURE_LABELS[tile.feature]}` : ''
@@ -208,7 +213,13 @@ export function Board(props: BoardProps) {
                       title={FEATURE_LABELS[tile.feature!]}
                     >
                       <FeatureIcon feature={tile.feature!} size={placedChar() ? 14 : 20} />
-                      <Show when={!placedChar() && cellState().notes.length === 0 && !cellState().eliminated}>
+                      <Show
+                        when={
+                          !placedChar() &&
+                          cellState().notes.length === 0 &&
+                          !cellState().eliminated
+                        }
+                      >
                         <span class="tile-floor-label">{FEATURE_LABELS[tile.feature!]}</span>
                       </Show>
                     </div>
@@ -222,7 +233,7 @@ export function Board(props: BoardProps) {
                           'is-victim': ch().role === 'victim',
                           'is-selected-char': ch().id === props.selectedCharId,
                         }}
-                        style={{ '--char-color': ch().color }}
+                        style={{ '--char-color': props.characterColors[ch().id] }}
                       >
                         <span class="token-initial">{ch().initial}</span>
                         <span class="token-name">{ch().name}</span>
@@ -256,7 +267,7 @@ export function Board(props: BoardProps) {
                           <span
                             class="tile-note-item"
                             classList={{ 'is-visible': cellState().notes.includes(ch.id) }}
-                            style={{ '--char-color': ch.color }}
+                            style={{ '--char-color': props.characterColors[ch.id] }}
                           >
                             {ch.initial}
                           </span>

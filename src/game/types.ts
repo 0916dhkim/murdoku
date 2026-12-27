@@ -17,8 +17,6 @@ export type TileFeature =
 export interface RoomDef {
   id: RoomId;
   name: string;
-  color: string;
-  labelCoord: Coord;
 }
 
 export interface TileDef {
@@ -46,7 +44,6 @@ export interface CharacterDef {
   name: string;
   initial: string;
   role: 'suspect' | 'victim';
-  color: string;
   clueText: string;
   /**
    * Optional single-character tile filter (unary constraint) for fast pruning.
@@ -78,14 +75,16 @@ export interface PuzzleDef {
   };
 }
 
-export type ToolMode = 'place' | 'note' | 'eliminate' | 'erase';
-
-export interface CellMarkState {
+export interface CellState {
   placed: CharacterId | null;
   eliminated: boolean;
   notes: CharacterId[];
 }
 
-export interface BoardSnapshot {
-  cells: Record<string, CellMarkState>;
+export type BoardState = Record<string, CellState>;
+
+export interface SolvedOutcome {
+  killer: CharacterDef;
+  victim: CharacterDef;
+  room: RoomDef;
 }

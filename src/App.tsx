@@ -1,46 +1,39 @@
 import { Show, createMemo, createSignal, onCleanup } from 'solid-js';
 import { case01 } from './game/puzzles/case01';
 import {
-  coordKey,
-  getRowColConflicts,
-  getTile,
-  validatePlacements,
-} from './game/solver';
-import type {
-  CellMarkState,
-  CharacterId,
-  Coord,
-  ToolMode,
-} from './game/types';
+  createEmptyBoard,
+  eraseCell,
+  getPlacements,
+  getSolvedOutcome,
+  removeCharacterPlacement,
+  setCellEliminated,
+  toggleCharacterNote,
+  toggleCharacterPlacement,
+  toggleTileMarkOrClearPlacement,
+} from './game/board';
+import type { BoardTransition } from './game/board';
+import { getRowColConflicts, validatePlacements } from './game/solver';
+import type { BoardState, CharacterId } from './game/types';
+import {
+  getCharacterColors,
+  getRoomColors,
+  getRoomLabelCoords,
+} from './ui/presentation';
+import type { ToolMode } from './ui/presentation';
 import { Board } from './components/Board';
 import { SuspectPanel } from './components/SuspectPanel';
 import { Toolbar } from './components/Toolbar';
 import { SolvedBanner } from './components/SolvedBanner';
 import { FeatureIcon } from './components/FeatureIcon';
 
-type CellMap = Record<string, CellMarkState>;
-
-function cloneCells(cells: CellMap): CellMap {
-  const next: CellMap = {};
-  for (const [k, v] of Object.entries(cells)) {
-    next[k] = {
-      placed: v.placed,
-      eliminated: v.eliminated,
-      notes: [...v.notes],
-    };
-  }
-  return next;
-}
-
-function emptyCell(): CellMarkState {
-  return { placed: null, eliminated: false, notes: [] };
-}
-
 export function App() {
   const puzzle = case01;
+  const roomColors = getRoomColors(puzzle);
+  const roomLabelCoords = getRoomLabelCoords(puzzle);
+  const characterColors = getCharacterColors(puzzle);
 
-  const [cells, setCells] = createSignal<CellMap>({});
-  const [history, setHistory] = createSignal<CellMap[]>([]);
+  const [board, setBoard] = createSignal<BoardState>(createEmptyBoard());
+  const [history, setHistory] = createSignal<BoardState[]>([]);
   const [selectedCharId, setSelectedCharId] = createSignal<CharacterId>(
     puzzle.characters[0].id,
   );
@@ -48,99 +41,32 @@ export function App() {
   const [checkedClues, setCheckedClues] = createSignal<Record<CharacterId, boolean>>({});
   const [showRules, setShowRules] = createSignal(false);
 
-  const placements = createMemo<Partial<Record<CharacterId, Coord>>>(() => {
-    const map: Partial<Record<CharacterId, Coord>> = {};
-    const current = cells();
-    for (const tile of puzzle.tiles) {
-      const state = current[coordKey(tile.row, tile.col)];
-      if (state?.placed) {
-        map[state.placed] = { row: tile.row, col: tile.col };
-      }
-    }
-    return map;
-  });
-
+  const placements = createMemo(() => getPlacements(puzzle, board()));
   const placedCount = createMemo(() => Object.keys(placements()).length);
   const conflicts = createMemo(() => getRowColConflicts(placements()));
   const validation = createMemo(() => validatePlacements(puzzle, placements()));
+  const solvedOutcome = createMemo(() => getSolvedOutcome(puzzle, board()));
 
-  const solvedDetails = createMemo(() => {
-    const res = validation();
-    if (!res.isValid || !res.killerId) return null;
-
-    const killer = puzzle.characters.find((c) => c.id === res.killerId);
-    const victim = puzzle.characters.find((c) => c.id === res.victimId);
-    const victimCoord = placements()[res.victimId];
-    if (!killer || !victim || !victimCoord) return null;
-
-    const tile = getTile(puzzle, victimCoord.row, victimCoord.col);
-    const room = puzzle.rooms.find((r) => r.id === tile?.roomId);
-    if (!room) return null;
-
-    return { killer, victim, room };
-  });
-
-  const commitCells = (updater: (draft: CellMap) => boolean, recordHistory = true) => {
-    const prev = cells();
-    const draft = cloneCells(prev);
-    const changed = updater(draft);
-    if (!changed) return;
+  const applyTransition = (transition: BoardTransition, recordHistory = true) => {
+    if (!transition.changed) return;
     if (recordHistory) {
+      const prev = board();
       setHistory((h) => [...h.slice(-99), prev]);
     }
-    setCells(draft);
+    setBoard(transition.board);
   };
 
   const handleCellPrimaryAction = (row: number, col: number) => {
-    const tile = getTile(puzzle, row, col);
-    if (!tile || tile.blocked) return;
-
-    const key = coordKey(row, col);
     const mode = toolMode();
     const charId = selectedCharId();
 
     if (mode === 'place') {
-      commitCells((draft) => {
-        const current = draft[key] ?? emptyCell();
-
-        // Clicking the same character removes them from the cell
-        if (current.placed === charId) {
-          draft[key] = { ...current, placed: null };
-          return true;
-        }
-
-        // Remove this character from any previous tile so each character appears at most once
-        for (const [k, cell] of Object.entries(draft)) {
-          if (cell.placed === charId) {
-            draft[k] = { ...cell, placed: null };
-          }
-        }
-
-        draft[key] = {
-          placed: charId,
-          eliminated: false,
-          notes: current.notes,
-        };
-        return true;
-      });
+      applyTransition(toggleCharacterPlacement(puzzle, board(), row, col, charId));
       return;
     }
 
     if (mode === 'note') {
-      commitCells((draft) => {
-        const current = draft[key] ?? emptyCell();
-        if (current.placed) return false;
-        const exists = current.notes.includes(charId);
-        const notes = exists
-          ? current.notes.filter((id) => id !== charId)
-          : [...current.notes, charId];
-        draft[key] = {
-          placed: null,
-          eliminated: false,
-          notes,
-        };
-        return true;
-      });
+      applyTransition(toggleCharacterNote(puzzle, board(), row, col, charId));
     }
   };
 
@@ -150,48 +76,19 @@ export function App() {
     action: 'eliminate-add' | 'eliminate-remove' | 'erase',
     isFirstInStroke: boolean,
   ) => {
-    const tile = getTile(puzzle, row, col);
-    if (!tile || tile.blocked) return;
-
-    const key = coordKey(row, col);
-    commitCells((draft) => {
-      const current = draft[key] ?? emptyCell();
-
-      if (action === 'eliminate-add') {
-        if (current.placed || current.eliminated) return false;
-        draft[key] = { ...current, eliminated: true };
-        return true;
-      }
-
-      if (action === 'eliminate-remove') {
-        if (!current.eliminated) return false;
-        draft[key] = { ...current, eliminated: false };
-        return true;
-      }
-
-      // erase
-      if (!current.placed && !current.eliminated && current.notes.length === 0) {
-        return false;
-      }
-      draft[key] = emptyCell();
-      return true;
-    }, isFirstInStroke);
+    if (action === 'eliminate-add') {
+      applyTransition(setCellEliminated(puzzle, board(), row, col, true), isFirstInStroke);
+      return;
+    }
+    if (action === 'eliminate-remove') {
+      applyTransition(setCellEliminated(puzzle, board(), row, col, false), isFirstInStroke);
+      return;
+    }
+    applyTransition(eraseCell(puzzle, board(), row, col), isFirstInStroke);
   };
 
   const handleCellRightClick = (row: number, col: number) => {
-    const tile = getTile(puzzle, row, col);
-    if (!tile || tile.blocked) return;
-
-    const key = coordKey(row, col);
-    commitCells((draft) => {
-      const current = draft[key] ?? emptyCell();
-      if (current.placed) {
-        draft[key] = { ...current, placed: null };
-        return true;
-      }
-      draft[key] = { ...current, eliminated: !current.eliminated };
-      return true;
-    });
+    applyTransition(toggleTileMarkOrClearPlacement(puzzle, board(), row, col));
   };
 
   const handleSelectCharacter = (id: CharacterId) => {
@@ -202,16 +99,7 @@ export function App() {
   };
 
   const handleRemovePlacement = (charId: CharacterId) => {
-    commitCells((draft) => {
-      let changed = false;
-      for (const [k, cell] of Object.entries(draft)) {
-        if (cell.placed === charId) {
-          draft[k] = { ...cell, placed: null };
-          changed = true;
-        }
-      }
-      return changed;
-    });
+    applyTransition(removeCharacterPlacement(board(), charId));
   };
 
   const handleToggleClueChecked = (charId: CharacterId) => {
@@ -223,14 +111,14 @@ export function App() {
     if (h.length === 0) return;
     const previous = h[h.length - 1];
     setHistory(h.slice(0, -1));
-    setCells(previous);
+    setBoard(previous);
   };
 
   const handleReset = () => {
-    if (Object.keys(cells()).length > 0) {
-      setHistory((h) => [...h.slice(-99), cells()]);
+    if (Object.keys(board()).length > 0) {
+      setHistory((h) => [...h.slice(-99), board()]);
     }
-    setCells({});
+    setBoard(createEmptyBoard());
     setCheckedClues({});
   };
 
@@ -262,8 +150,6 @@ export function App() {
       return;
     }
     if (key === 'e' && !e.shiftKey) {
-      // Check if 'e' should toggle Erase or select Elena? Use Backspace/Delete or 'r' for Erase?
-      // Keep 'e' for Erase as shown on toolbar, and 1-6 for characters.
       setToolMode('erase');
       return;
     }
@@ -319,12 +205,13 @@ export function App() {
         </section>
       </Show>
 
-      <Show when={solvedDetails()}>
+      <Show when={solvedOutcome()}>
         {(solved) => (
           <SolvedBanner
             killer={solved().killer}
             victim={solved().victim}
             room={solved().room}
+            characterColors={characterColors}
             onReset={handleReset}
           />
         )}
@@ -352,12 +239,15 @@ export function App() {
 
           <Board
             puzzle={puzzle}
-            cells={cells()}
+            board={board()}
+            roomColors={roomColors}
+            roomLabelCoords={roomLabelCoords}
+            characterColors={characterColors}
             selectedCharId={selectedCharId()}
             toolMode={toolMode()}
             conflicts={conflicts()}
-            solvedKillerId={solvedDetails()?.killer.id ?? null}
-            solvedVictimId={solvedDetails()?.victim.id ?? null}
+            solvedKillerId={solvedOutcome()?.killer.id ?? null}
+            solvedVictimId={solvedOutcome()?.victim.id ?? null}
             onCellPrimaryAction={handleCellPrimaryAction}
             onCellDragPaint={handleCellDragPaint}
             onCellRightClick={handleCellRightClick}
@@ -393,11 +283,12 @@ export function App() {
 
         <SuspectPanel
           characters={puzzle.characters}
+          characterColors={characterColors}
           selectedCharId={selectedCharId()}
           placements={placements()}
           checkedClues={checkedClues()}
-          solvedKillerId={solvedDetails()?.killer.id ?? null}
-          solvedVictimId={solvedDetails()?.victim.id ?? null}
+          solvedKillerId={solvedOutcome()?.killer.id ?? null}
+          solvedVictimId={solvedOutcome()?.victim.id ?? null}
           onSelectCharacter={handleSelectCharacter}
           onToggleClueChecked={handleToggleClueChecked}
           onRemovePlacement={handleRemovePlacement}

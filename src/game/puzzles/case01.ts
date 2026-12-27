@@ -2,11 +2,11 @@ import type { PuzzleDef, RoomDef, RoomId, TileDef, TileFeature } from '../types'
 import { isNextToFeature } from '../solver';
 
 const rooms: RoomDef[] = [
-  { id: 'library', name: 'Library', color: '#eef2f7', labelCoord: { row: 0, col: 0 } },
-  { id: 'conservatory', name: 'Conservatory', color: '#ebf5ee', labelCoord: { row: 0, col: 3 } },
-  { id: 'study', name: 'Study', color: '#f7f1e6', labelCoord: { row: 2, col: 1 } },
-  { id: 'dining', name: 'Dining Room', color: '#f6ecef', labelCoord: { row: 2, col: 3 } },
-  { id: 'lounge', name: 'Lounge', color: '#f3eff7', labelCoord: { row: 4, col: 0 } },
+  { id: 'library', name: 'Library' },
+  { id: 'conservatory', name: 'Conservatory' },
+  { id: 'study', name: 'Study' },
+  { id: 'dining', name: 'Dining Room' },
+  { id: 'lounge', name: 'Lounge' },
 ];
 
 const roomLayout: RoomId[][] = [
@@ -65,7 +65,6 @@ export const case01: PuzzleDef = {
       name: 'Alice',
       initial: 'A',
       role: 'suspect',
-      color: '#2f6f9f',
       clueText: 'Alice was on a chair in the Library.',
       tileFilter: (tile) => tile.roomId === 'library' && tile.feature === 'chair',
       check: (ctx) => {
@@ -78,7 +77,6 @@ export const case01: PuzzleDef = {
       name: 'Bruno',
       initial: 'B',
       role: 'suspect',
-      color: '#2e7d5b',
       clueText: 'Bruno was on a rug in the Conservatory.',
       tileFilter: (tile) => tile.roomId === 'conservatory' && tile.feature === 'rug',
       check: (ctx) => {
@@ -91,7 +89,6 @@ export const case01: PuzzleDef = {
       name: 'Clara',
       initial: 'C',
       role: 'suspect',
-      color: '#9c5a2d',
       clueText: 'Clara was alone in her room, in the same row as the desk.',
       tileFilter: (tile) => tile.row === 3,
       check: (ctx) => {
@@ -105,7 +102,6 @@ export const case01: PuzzleDef = {
       name: 'Dorian',
       initial: 'D',
       role: 'suspect',
-      color: '#6b4c9a',
       clueText: 'Dorian was on a chair.',
       tileFilter: (tile) => tile.feature === 'chair',
       check: (ctx) => ctx.tileAt(ctx.placements.dorian).feature === 'chair',
@@ -115,7 +111,6 @@ export const case01: PuzzleDef = {
       name: 'Elena',
       initial: 'E',
       role: 'suspect',
-      color: '#b04863',
       clueText: 'Elena was beside the fireplace.',
       tileFilter: (tile, puzzle) => isNextToFeature(puzzle, tile, 'fireplace'),
       check: (ctx) => ctx.isNextToFeature(ctx.placements.elena, 'fireplace'),
@@ -125,7 +120,6 @@ export const case01: PuzzleDef = {
       name: 'Victor',
       initial: 'V',
       role: 'victim',
-      color: '#b5312c',
       clueText: 'Victor was beside the dining table.',
       tileFilter: (tile, puzzle) => isNextToFeature(puzzle, tile, 'table'),
       check: (ctx) => ctx.isNextToFeature(ctx.placements.victor, 'table'),

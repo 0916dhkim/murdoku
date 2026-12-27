@@ -1,10 +1,10 @@
 import { For, Show } from 'solid-js';
 import type { CharacterDef, CharacterId, Coord } from '../game/types';
-
-const COL_LABELS = ['A', 'B', 'C', 'D', 'E', 'F'];
+import { formatCoord } from '../ui/presentation';
 
 interface SuspectPanelProps {
   characters: CharacterDef[];
+  characterColors: Record<CharacterId, string>;
   selectedCharId: CharacterId;
   placements: Partial<Record<CharacterId, Coord>>;
   checkedClues: Record<CharacterId, boolean>;
@@ -43,7 +43,7 @@ export function SuspectPanel(props: SuspectPanelProps) {
                   'is-solved-killer': isSolvedKiller(),
                   'is-solved-victim': isSolvedVictim(),
                 }}
-                style={{ '--char-color': ch.color }}
+                style={{ '--char-color': props.characterColors[ch.id] }}
               >
                 <div
                   class="suspect-main"
@@ -75,14 +75,13 @@ export function SuspectPanel(props: SuspectPanelProps) {
                           <button
                             type="button"
                             class="coord-pill"
-                            title={`Placed at ${COL_LABELS[c().col]}${c().row + 1} — click to remove`}
+                            title={`Placed at ${formatCoord(c())} — click to remove`}
                             onClick={(e) => {
                               e.stopPropagation();
                               props.onRemovePlacement(ch.id);
                             }}
                           >
-                            {COL_LABELS[c().col]}
-                            {c().row + 1} ×
+                            {formatCoord(c())} ×
                           </button>
                         )}
                       </Show>

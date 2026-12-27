@@ -1,9 +1,10 @@
-import type { CharacterDef, RoomDef } from '../game/types';
+import type { CharacterDef, CharacterId, RoomDef } from '../game/types';
 
 interface SolvedBannerProps {
   killer: CharacterDef;
   victim: CharacterDef;
   room: RoomDef;
+  characterColors: Record<CharacterId, string>;
   onReset: () => void;
 }
 
@@ -16,14 +17,20 @@ export function SolvedBanner(props: SolvedBannerProps) {
         <strong>{props.room.name}</strong>.
       </div>
       <div class="solved-pair">
-        <div class="solved-card" style={{ '--char-color': props.killer.color }}>
+        <div
+          class="solved-card"
+          style={{ '--char-color': props.characterColors[props.killer.id] }}
+        >
           <span class="solved-avatar">{props.killer.initial}</span>
           <div>
             <div class="solved-role">Killer</div>
             <div class="solved-name">{props.killer.name}</div>
           </div>
         </div>
-        <div class="solved-card" style={{ '--char-color': props.victim.color }}>
+        <div
+          class="solved-card"
+          style={{ '--char-color': props.characterColors[props.victim.id] }}
+        >
           <span class="solved-avatar">{props.victim.initial}</span>
           <div>
             <div class="solved-role">Victim</div>
