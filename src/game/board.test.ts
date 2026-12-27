@@ -5,6 +5,7 @@ import {
   eraseCell,
   finalizeCharacterPlacement,
   getCellState,
+  getNextUnplacedCharacterId,
   getPlacements,
   getSolvedOutcome,
   hasBoardContent,
@@ -204,5 +205,20 @@ describe('board game logic', () => {
       expect(solved.outcome.room.id).toBe('dining');
     }
     expect(getSolvedOutcome(case01, board)?.killer.id).toBe('felix');
+    expect(getNextUnplacedCharacterId(case01, board, 'victor')).toBeNull();
+  });
+
+  it('finds the next unplaced character in order and wraps around', () => {
+    let board = createEmptyBoard();
+    expect(getNextUnplacedCharacterId(case01, board)).toBe('alice');
+
+    board = finalizeCharacterPlacement(case01, board, 0, 1, 'alice').board;
+    expect(getNextUnplacedCharacterId(case01, board, 'alice')).toBe('bruno');
+
+    board = finalizeCharacterPlacement(case01, board, 2, 0, 'bruno').board;
+    expect(getNextUnplacedCharacterId(case01, board, 'alice')).toBe('clara');
+
+    // Wraps around from victor to clara (skipping finalized alice and bruno)
+    expect(getNextUnplacedCharacterId(case01, board, 'victor')).toBe('clara');
   });
 });

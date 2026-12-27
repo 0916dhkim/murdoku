@@ -5,7 +5,7 @@ import { getCharacterClueText } from '../game/solver';
 interface SuspectPanelProps {
   characters: CharacterDef[];
   characterColors: Record<CharacterId, string>;
-  selectedCharId: CharacterId;
+  selectedCharId: CharacterId | null;
   placedRooms: Partial<Record<CharacterId, string>>;
   solvedKillerId: CharacterId | null;
   solvedVictimId: CharacterId | null;
@@ -80,11 +80,16 @@ export function SuspectPanel(props: SuspectPanelProps) {
                 <button
                   type="button"
                   class="suspect-main"
+                  disabled={Boolean(roomName())}
                   aria-pressed={isSelected()}
                   onClick={() => props.onSelectCharacter(ch.id)}
-                  onMouseEnter={() => props.onHoverCharacter(ch.id)}
+                  onMouseEnter={() => {
+                    if (!roomName()) props.onHoverCharacter(ch.id);
+                  }}
                   onMouseLeave={() => props.onHoverCharacter(null)}
-                  onFocus={() => props.onHoverCharacter(ch.id)}
+                  onFocus={() => {
+                    if (!roomName()) props.onHoverCharacter(ch.id);
+                  }}
                   onBlur={() => props.onHoverCharacter(null)}
                 >
                   <div class="suspect-avatar" aria-hidden="true">

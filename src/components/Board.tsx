@@ -41,7 +41,7 @@ interface BoardProps {
   roomFloorSprites: Record<RoomId, SpriteRef>;
   roomLabelCoords: Record<RoomId, Coord>;
   characterColors: Record<CharacterId, string>;
-  selectedCharId: CharacterId;
+  selectedCharId: CharacterId | null;
   activeHighlightCharId: CharacterId | null;
   clueHighlights: ClueHighlights | null;
   finalizeRipple: FinalizeRipple | null;
@@ -147,8 +147,8 @@ export function Board(props: BoardProps) {
       return;
     }
 
-    // Add tool cannot interact with an X (eliminated) cell
-    if (current.eliminated) return;
+    // Add tool cannot interact with an X (eliminated) cell or when no guest is selected
+    if (current.eliminated || props.selectedCharId == null) return;
 
     // Add mode: short tap = note (or un-finalize same guest); long press = finalize
     cancelHold();
@@ -221,7 +221,7 @@ export function Board(props: BoardProps) {
       props.onCellDragPaint(tile.row, tile.col, 'erase', true);
       return;
     }
-    if (current.eliminated) return;
+    if (current.eliminated || props.selectedCharId == null) return;
 
     if (e.shiftKey) {
       props.onCellFinalize(tile.row, tile.col);
@@ -429,7 +429,14 @@ export function Board(props: BoardProps) {
                       {(ch) => (
                         <span
                           class="tile-note-item"
-                          classList={{ 'is-visible': cellState().notes.includes(ch.id) }}
+                          classList={{
+                            'is-visible': cellState().notes.includes(ch.id),
+                            'is-note-highlighted':
+                              props.solvedKillerId == null &&
+                              props.selectedCharId != null &&
+                              ch.id === props.selectedCharId &&
+                              cellState().notes.includes(ch.id),
+                          }}
                           style={{ '--char-color': props.characterColors[ch.id] }}
                         >
                           {ch.initial}
@@ -439,12 +446,12 @@ export function Board(props: BoardProps) {
                   </div>
                 </Show>
 
-                <Show when={isHolding()}>
+                <Show when={isHolding() && props.selectedCharId != null}>
                   <svg
                     class="hold-ring"
                     viewBox="0 0 44 44"
                     aria-hidden="true"
-                    style={{ '--hold-color': props.characterColors[props.selectedCharId] }}
+                    style={{ '--hold-color': props.characterColors[props.selectedCharId!] }}
                   >
                     <circle class="hold-ring-track" cx="22" cy="22" r="18" />
                     <circle class="hold-ring-progress" cx="22" cy="22" r="18" />

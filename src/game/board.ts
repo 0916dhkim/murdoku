@@ -232,6 +232,28 @@ export function hasBoardContent(board: BoardState): boolean {
   return false;
 }
 
+export function getNextUnplacedCharacterId(
+  puzzle: PuzzleDef,
+  board: BoardState,
+  afterCharacterId?: CharacterId | null,
+): CharacterId | null {
+  const placements = getPlacements(puzzle, board);
+  const chars = puzzle.characters;
+  if (chars.length === 0) return null;
+
+  const startIdx = afterCharacterId
+    ? (chars.findIndex((c) => c.id === afterCharacterId) + 1) % chars.length
+    : 0;
+
+  for (let offset = 0; offset < chars.length; offset++) {
+    const ch = chars[(startIdx + offset) % chars.length];
+    if (!placements[ch.id]) {
+      return ch.id;
+    }
+  }
+  return null;
+}
+
 export function setCellEliminated(
   puzzle: PuzzleDef,
   board: BoardState,

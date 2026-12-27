@@ -4,6 +4,7 @@ import {
   createEmptyBoard,
   eraseCell,
   finalizeCharacterPlacement,
+  getNextUnplacedCharacterId,
   getPlacements,
   hasBoardContent,
   setCellEliminated,
@@ -35,7 +36,7 @@ export function App() {
 
   const [board, setBoard] = createSignal<BoardState>(createEmptyBoard());
   const [history, setHistory] = createSignal<BoardState[]>([]);
-  const [selectedCharId, setSelectedCharId] = createSignal<CharacterId>(
+  const [selectedCharId, setSelectedCharId] = createSignal<CharacterId | null>(
     puzzle.characters[0].id,
   );
   const [hoveredCharId, setHoveredCharId] = createSignal<CharacterId | null>(null);
@@ -93,7 +94,28 @@ export function App() {
     return charId ? getClueHighlights(puzzle, charId) : null;
   });
 
-  const applyTransition = (transition: BoardTransition, recordHistory = true) => {
+  const syncSelectionForBoard = (
+    nextBoard: BoardState,
+    afterCharacterId?: CharacterId | null,
+  ) => {
+    const nextPlacements = getPlacements(puzzle, nextBoard);
+    const currentSel = selectedCharId();
+    if (currentSel == null || nextPlacements[currentSel]) {
+      setSelectedCharId(
+        getNextUnplacedCharacterId(puzzle, nextBoard, afterCharacterId ?? currentSel),
+      );
+    }
+    const currentHover = hoveredCharId();
+    if (currentHover && nextPlacements[currentHover]) {
+      setHoveredCharId(null);
+    }
+  };
+
+  const applyTransition = (
+    transition: BoardTransition,
+    recordHistory = true,
+    afterCharacterId?: CharacterId | null,
+  ) => {
     if (!transition.changed) return;
     if (recordHistory) {
       const prev = board();
@@ -101,21 +123,26 @@ export function App() {
     }
     setSubmission(null);
     setBoard(transition.board);
+    syncSelectionForBoard(transition.board, afterCharacterId);
   };
 
   const handleCellTap = (row: number, col: number) => {
-    applyTransition(tapGuestTile(puzzle, board(), row, col, selectedCharId()));
+    const charId = selectedCharId();
+    if (!charId) return;
+    applyTransition(tapGuestTile(puzzle, board(), row, col, charId));
   };
 
   const handleCellFinalize = (row: number, col: number) => {
+    const charId = selectedCharId();
+    if (!charId) return;
     const transition = finalizeCharacterPlacement(
       puzzle,
       board(),
       row,
       col,
-      selectedCharId(),
+      charId,
     );
-    applyTransition(transition);
+    applyTransition(transition, true, charId);
     if (transition.changed) {
       clearRipple();
       rippleCounter += 1;
@@ -153,6 +180,7 @@ export function App() {
   };
 
   const handleSelectCharacter = (id: CharacterId) => {
+    if (placements()[id]) return;
     setSelectedCharId(id);
     if (toolMode() !== 'add') {
       setToolMode('add');
@@ -171,6 +199,7 @@ export function App() {
     setHistory(h.slice(0, -1));
     setSubmission(null);
     setBoard(previous);
+    syncSelectionForBoard(previous);
   };
 
   const handleReset = () => {
@@ -180,7 +209,10 @@ export function App() {
     clearRipple();
     setSubmission(null);
     setShowResetModal(false);
-    setBoard(createEmptyBoard());
+    const empty = createEmptyBoard();
+    setBoard(empty);
+    setSelectedCharId(puzzle.characters[0]?.id ?? null);
+    setHoveredCharId(null);
   };
 
   const handleKeyDown = (e: KeyboardEvent) => {
