@@ -13,6 +13,23 @@ export interface BoardTransition {
   changed: boolean;
 }
 
+export type SubmissionResult =
+  | {
+      status: 'incomplete';
+      placedCount: number;
+      totalCount: number;
+    }
+  | {
+      status: 'solved';
+      outcome: SolvedOutcome;
+    }
+  | {
+      status: 'incorrect';
+      hasRowColConflict: boolean;
+      correctCount: number;
+      totalCount: number;
+    };
+
 export function createEmptyCell(): CellState {
   return { placed: null, eliminated: false, notes: [] };
 }
@@ -56,7 +73,13 @@ export function getPlacements(
   return map;
 }
 
-export function toggleCharacterPlacement(
+/**
+ * Default tap interaction for a guest tile:
+ * - If this guest is already finalized here, un-finalize them.
+ * - If another guest is finalized here, ignore to prevent accidental overwrite.
+ * - Otherwise toggle a candidate note for this guest on the tile.
+ */
+export function tapGuestTile(
   puzzle: PuzzleDef,
   board: BoardState,
   row: number,
@@ -68,13 +91,42 @@ export function toggleCharacterPlacement(
   }
 
   const key = coordKey(row, col);
-  const draft = cloneBoard(board);
-  const current = draft[key] ?? createEmptyCell();
+  const current = board[key] ?? createEmptyCell();
 
   if (current.placed === characterId) {
+    const draft = cloneBoard(board);
     draft[key] = { ...current, placed: null };
     return { board: draft, changed: true };
   }
+
+  if (current.placed != null) {
+    return { board, changed: false };
+  }
+
+  return toggleCharacterNote(puzzle, board, row, col, characterId);
+}
+
+/**
+ * Finalizes (locks) a character's position on a tile, removing them from any prior tile.
+ */
+export function finalizeCharacterPlacement(
+  puzzle: PuzzleDef,
+  board: BoardState,
+  row: number,
+  col: number,
+  characterId: CharacterId,
+): BoardTransition {
+  if (!isTilePlayable(puzzle, row, col)) {
+    return { board, changed: false };
+  }
+
+  const key = coordKey(row, col);
+  const existing = board[key] ?? createEmptyCell();
+  if (existing.placed === characterId) {
+    return { board, changed: false };
+  }
+
+  const draft = cloneBoard(board);
 
   // Ensure each character occupies at most one tile on the board
   for (const [existingKey, cell] of Object.entries(draft)) {
@@ -83,6 +135,7 @@ export function toggleCharacterPlacement(
     }
   }
 
+  const current = draft[key] ?? createEmptyCell();
   draft[key] = {
     placed: characterId,
     eliminated: false,
@@ -226,4 +279,41 @@ export function getSolvedOutcome(
   if (!room) return null;
 
   return { killer, victim, room };
+}
+
+export function submitBoard(
+  puzzle: PuzzleDef,
+  board: BoardState,
+): SubmissionResult {
+  const placements = getPlacements(puzzle, board);
+  const placedCount = Object.keys(placements).length;
+  const totalCount = puzzle.characters.length;
+
+  if (placedCount < totalCount) {
+    return { status: 'incomplete', placedCount, totalCount };
+  }
+
+  const validation = validatePlacements(puzzle, placements);
+  if (validation.isValid) {
+    const outcome = getSolvedOutcome(puzzle, board);
+    if (outcome) {
+      return { status: 'solved', outcome };
+    }
+  }
+
+  let correctCount = 0;
+  for (const ch of puzzle.characters) {
+    const placed = placements[ch.id];
+    const expected = puzzle.solution.placements[ch.id];
+    if (placed && expected && placed.row === expected.row && placed.col === expected.col) {
+      correctCount++;
+    }
+  }
+
+  return {
+    status: 'incorrect',
+    hasRowColConflict: validation.hasRowColConflict,
+    correctCount,
+    totalCount,
+  };
 }

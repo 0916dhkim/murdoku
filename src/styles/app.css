@@ -254,6 +254,17 @@
   color: var(--ink-secondary);
 }
 
+.action-btn-primary {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: #fff;
+}
+
+.action-btn-primary:hover:not(:disabled) {
+  background: #35312c;
+  border-color: #35312c;
+}
+
 /* Crime Scene Board */
 .board-frame {
   background: var(--bg-surface);
@@ -520,6 +531,41 @@
   opacity: 1;
 }
 
+/* Long-press finalize ring */
+.hold-ring {
+  position: absolute;
+  width: 66%;
+  height: 66%;
+  z-index: 4;
+  pointer-events: none;
+  transform: rotate(-90deg);
+}
+
+.hold-ring-track {
+  fill: none;
+  stroke: rgba(31, 29, 26, 0.14);
+  stroke-width: 4;
+}
+
+.hold-ring-progress {
+  fill: none;
+  stroke: var(--hold-color, var(--accent-primary));
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 113.1;
+  stroke-dashoffset: 113.1;
+  animation: hold-fill var(--hold-duration, 380ms) linear forwards;
+}
+
+@keyframes hold-fill {
+  from {
+    stroke-dashoffset: 113.1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
 /* Map Legend */
 .map-legend {
   display: flex;
@@ -618,14 +664,6 @@
   background: var(--accent-success-soft);
 }
 
-.suspect-card.is-checked {
-  opacity: 0.62;
-}
-
-.suspect-card.is-checked .suspect-clue {
-  text-decoration: line-through;
-}
-
 .suspect-main {
   flex: 1;
   display: flex;
@@ -712,11 +750,13 @@
 
 .remove-placed-btn {
   flex-shrink: 0;
-  width: 30px;
+  width: 32px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border-left: 1px solid var(--border-hairline);
+  border-top-right-radius: var(--radius-md);
+  border-bottom-right-radius: var(--radius-md);
   font-size: 1rem;
   line-height: 1;
   color: var(--ink-muted);
@@ -732,29 +772,6 @@
   font-size: 0.86rem;
   color: var(--ink-secondary);
   line-height: 1.38;
-}
-
-.clue-check-btn {
-  flex-shrink: 0;
-  width: 34px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-left: 1px solid var(--border-hairline);
-  color: var(--ink-muted);
-  border-top-right-radius: var(--radius-md);
-  border-bottom-right-radius: var(--radius-md);
-  transition: background-color 120ms ease, color 120ms ease;
-}
-
-.clue-check-btn:hover {
-  background: rgba(31, 29, 26, 0.05);
-  color: var(--ink-primary);
-}
-
-.clue-check-btn.is-checked {
-  color: var(--accent-success);
-  background: rgba(37, 100, 72, 0.09);
 }
 
 /* Responsive */

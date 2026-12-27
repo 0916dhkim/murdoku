@@ -1,17 +1,16 @@
 import { For, Show } from 'solid-js';
 import type { CharacterDef, CharacterId } from '../game/types';
+import { getCharacterClueText } from '../game/solver';
 
 interface SuspectPanelProps {
   characters: CharacterDef[];
   characterColors: Record<CharacterId, string>;
   selectedCharId: CharacterId;
   placedRooms: Partial<Record<CharacterId, string>>;
-  checkedClues: Record<CharacterId, boolean>;
   solvedKillerId: CharacterId | null;
   solvedVictimId: CharacterId | null;
   onSelectCharacter: (id: CharacterId) => void;
   onHoverCharacter: (id: CharacterId | null) => void;
-  onToggleClueChecked: (id: CharacterId) => void;
   onRemovePlacement: (id: CharacterId) => void;
 }
 
@@ -20,7 +19,7 @@ export function SuspectPanel(props: SuspectPanelProps) {
     <section class="suspect-panel" aria-label="Suspects and clues">
       <div class="panel-header">
         <h2 class="panel-title">Guests &amp; Clues</h2>
-        <span class="panel-subtitle">Hover to highlight clue · click to select</span>
+        <span class="panel-subtitle">Tap tile to note · hold to finalize</span>
       </div>
 
       <ul class="suspect-list">
@@ -28,7 +27,6 @@ export function SuspectPanel(props: SuspectPanelProps) {
           {(ch) => {
             const roomName = () => props.placedRooms[ch.id];
             const isSelected = () => props.selectedCharId === ch.id;
-            const isChecked = () => Boolean(props.checkedClues[ch.id]);
             const isSolvedKiller = () => props.solvedKillerId === ch.id;
             const isSolvedVictim = () => props.solvedVictimId === ch.id;
 
@@ -38,7 +36,6 @@ export function SuspectPanel(props: SuspectPanelProps) {
                 classList={{
                   'is-selected': isSelected(),
                   'is-placed': Boolean(roomName()),
-                  'is-checked': isChecked(),
                   'is-victim': ch.role === 'victim',
                   'is-solved-killer': isSolvedKiller(),
                   'is-solved-victim': isSolvedVictim(),
@@ -71,7 +68,7 @@ export function SuspectPanel(props: SuspectPanelProps) {
                         {(name) => <span class="room-pill">{name()}</span>}
                       </Show>
                     </div>
-                    <p class="suspect-clue">{ch.clueText}</p>
+                    <p class="suspect-clue">{getCharacterClueText(ch)}</p>
                   </div>
                 </button>
 
@@ -86,26 +83,6 @@ export function SuspectPanel(props: SuspectPanelProps) {
                     ×
                   </button>
                 </Show>
-
-                <button
-                  type="button"
-                  class="clue-check-btn"
-                  classList={{ 'is-checked': isChecked() }}
-                  title={isChecked() ? 'Mark clue active' : 'Check off clue'}
-                  aria-label={`${isChecked() ? 'Uncheck' : 'Check off'} clue for ${ch.name}`}
-                  aria-pressed={isChecked()}
-                  onClick={() => props.onToggleClueChecked(ch.id)}
-                >
-                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <path
-                      d="M3.5 8.5L6.5 11.5L12.5 4.5"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    />
-                  </svg>
-                </button>
               </li>
             );
           }}

@@ -3,16 +3,18 @@ import type { ToolMode } from '../ui/presentation';
 interface ToolbarProps {
   toolMode: ToolMode;
   canUndo: boolean;
+  canSubmit: boolean;
+  isSolved: boolean;
   placedCount: number;
   totalCount: number;
   onSelectMode: (mode: ToolMode) => void;
   onUndo: () => void;
   onReset: () => void;
+  onSubmit: () => void;
 }
 
 const MODES: { id: ToolMode; label: string; shortcut: string; hint: string }[] = [
-  { id: 'place', label: 'Place', shortcut: 'P', hint: 'Place selected character' },
-  { id: 'note', label: 'Notes', shortcut: 'N', hint: 'Toggle candidate pencil marks' },
+  { id: 'guest', label: 'Guest', shortcut: 'G', hint: 'Tap to note · Hold to finalize guest' },
   { id: 'eliminate', label: 'Mark ×', shortcut: 'X', hint: 'Mark impossible squares (or right-click)' },
   { id: 'erase', label: 'Erase', shortcut: 'E', hint: 'Clear squares' },
 ];
@@ -38,7 +40,7 @@ export function Toolbar(props: ToolbarProps) {
 
       <div class="toolbar-actions">
         <span class="placed-counter" aria-live="polite">
-          <strong>{props.placedCount}</strong>/{props.totalCount} placed
+          <strong>{props.placedCount}</strong>/{props.totalCount} finalized
         </span>
         <button
           type="button"
@@ -56,6 +58,19 @@ export function Toolbar(props: ToolbarProps) {
           title="Clear the entire board"
         >
           Reset
+        </button>
+        <button
+          type="button"
+          class="action-btn action-btn-primary"
+          disabled={!props.canSubmit || props.isSolved}
+          onClick={props.onSubmit}
+          title={
+            props.canSubmit
+              ? 'Submit your finalized board'
+              : `Finalize all ${props.totalCount} guests to submit`
+          }
+        >
+          Submit
         </button>
       </div>
     </div>

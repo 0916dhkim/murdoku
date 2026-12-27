@@ -3,16 +3,16 @@ import { case01 } from './game/puzzles/case01';
 import {
   createEmptyBoard,
   eraseCell,
+  finalizeCharacterPlacement,
   getPlacements,
-  getSolvedOutcome,
   removeCharacterPlacement,
   setCellEliminated,
-  toggleCharacterNote,
-  toggleCharacterPlacement,
+  submitBoard,
+  tapGuestTile,
   toggleTileMarkOrClearPlacement,
 } from './game/board';
-import type { BoardTransition } from './game/board';
-import { getClueHighlights, getRowColConflicts, getTile, validatePlacements } from './game/solver';
+import type { BoardTransition, SubmissionResult } from './game/board';
+import { getClueHighlights, getRowColConflicts, getTile } from './game/solver';
 import type { BoardState, CharacterId } from './game/types';
 import {
   getCharacterColors,
@@ -38,8 +38,8 @@ export function App() {
     puzzle.characters[0].id,
   );
   const [hoveredCharId, setHoveredCharId] = createSignal<CharacterId | null>(null);
-  const [toolMode, setToolMode] = createSignal<ToolMode>('place');
-  const [checkedClues, setCheckedClues] = createSignal<Record<CharacterId, boolean>>({});
+  const [toolMode, setToolMode] = createSignal<ToolMode>('guest');
+  const [submission, setSubmission] = createSignal<SubmissionResult | null>(null);
   const [showRules, setShowRules] = createSignal(false);
 
   const roomNameById: Record<string, string> = {};
@@ -60,12 +60,22 @@ export function App() {
     return map;
   });
   const placedCount = createMemo(() => Object.keys(placements()).length);
+  const canSubmit = createMemo(() => placedCount() === puzzle.characters.length);
   const conflicts = createMemo(() => getRowColConflicts(placements()));
-  const validation = createMemo(() => validatePlacements(puzzle, placements()));
-  const solvedOutcome = createMemo(() => getSolvedOutcome(puzzle, board()));
+
+  const solvedOutcome = createMemo(() => {
+    const res = submission();
+    return res?.status === 'solved' ? res.outcome : null;
+  });
+
+  const activeHighlightCharId = createMemo<CharacterId | null>(() => {
+    if (solvedOutcome()) return null;
+    return hoveredCharId() ?? selectedCharId();
+  });
+
   const clueHighlights = createMemo(() => {
-    const hovered = hoveredCharId();
-    return hovered ? getClueHighlights(puzzle, hovered) : null;
+    const charId = activeHighlightCharId();
+    return charId ? getClueHighlights(puzzle, charId) : null;
   });
 
   const applyTransition = (transition: BoardTransition, recordHistory = true) => {
@@ -74,21 +84,16 @@ export function App() {
       const prev = board();
       setHistory((h) => [...h.slice(-99), prev]);
     }
+    setSubmission(null);
     setBoard(transition.board);
   };
 
-  const handleCellPrimaryAction = (row: number, col: number) => {
-    const mode = toolMode();
-    const charId = selectedCharId();
+  const handleCellTap = (row: number, col: number) => {
+    applyTransition(tapGuestTile(puzzle, board(), row, col, selectedCharId()));
+  };
 
-    if (mode === 'place') {
-      applyTransition(toggleCharacterPlacement(puzzle, board(), row, col, charId));
-      return;
-    }
-
-    if (mode === 'note') {
-      applyTransition(toggleCharacterNote(puzzle, board(), row, col, charId));
-    }
+  const handleCellFinalize = (row: number, col: number) => {
+    applyTransition(finalizeCharacterPlacement(puzzle, board(), row, col, selectedCharId()));
   };
 
   const handleCellDragPaint = (
@@ -114,8 +119,8 @@ export function App() {
 
   const handleSelectCharacter = (id: CharacterId) => {
     setSelectedCharId(id);
-    if (toolMode() === 'eliminate' || toolMode() === 'erase') {
-      setToolMode('place');
+    if (toolMode() !== 'guest') {
+      setToolMode('guest');
     }
   };
 
@@ -123,8 +128,8 @@ export function App() {
     applyTransition(removeCharacterPlacement(board(), charId));
   };
 
-  const handleToggleClueChecked = (charId: CharacterId) => {
-    setCheckedClues((prev) => ({ ...prev, [charId]: !prev[charId] }));
+  const handleSubmit = () => {
+    setSubmission(submitBoard(puzzle, board()));
   };
 
   const handleUndo = () => {
@@ -132,6 +137,7 @@ export function App() {
     if (h.length === 0) return;
     const previous = h[h.length - 1];
     setHistory(h.slice(0, -1));
+    setSubmission(null);
     setBoard(previous);
   };
 
@@ -139,8 +145,8 @@ export function App() {
     if (Object.keys(board()).length > 0) {
       setHistory((h) => [...h.slice(-99), board()]);
     }
+    setSubmission(null);
     setBoard(createEmptyBoard());
-    setCheckedClues({});
   };
 
   const handleKeyDown = (e: KeyboardEvent) => {
@@ -158,12 +164,8 @@ export function App() {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
 
     const key = e.key.toLowerCase();
-    if (key === 'p') {
-      setToolMode('place');
-      return;
-    }
-    if (key === 'n') {
-      setToolMode('note');
+    if (key === 'g') {
+      setToolMode('guest');
       return;
     }
     if (key === 'x') {
@@ -206,21 +208,21 @@ export function App() {
         <section class="rules-drawer" aria-label="How to play">
           <ol class="rules-list">
             <li>
-              <strong>One per row &amp; column:</strong> Place all six guests on the 6×6 map with
-              exactly one person in each row and each column.
+              <strong>One per row &amp; column:</strong> Finalize all six guests on the 6×6 map
+              with exactly one person in each row and each column.
             </li>
             <li>
-              <strong>Every clue is true:</strong> Use room boundaries, walkable items (chairs,
+              <strong>Every clue is true:</strong> Use room boundaries, standable items (chairs,
               rugs), and blocked fixtures (desk, table, fireplace, fountain) to deduce each spot.
               &ldquo;Beside&rdquo; means directly up, down, left, or right.
             </li>
             <li>
-              <strong>Find the killer:</strong> The victim is alone in a room with exactly one
-              other guest — that guest is the killer.
+              <strong>Find the killer:</strong> The victim was alone in a room with the murderer.
             </li>
             <li>
-              <strong>Quick controls:</strong> Right-click any tile to toggle an × mark. Drag in
-              Mark × or Erase mode to paint across tiles. Press 1–6 to pick guests.
+              <strong>Controls:</strong> Click a tile to toggle a note; <strong>press &amp; hold</strong>{' '}
+              to finalize the selected guest. Right-click any tile to toggle ×. Click{' '}
+              <strong>Submit</strong> once all six guests are finalized.
             </li>
           </ol>
         </section>
@@ -238,12 +240,17 @@ export function App() {
         )}
       </Show>
 
-      <Show when={validation().isComplete && !validation().isValid}>
-        <div class="status-notice" role="status" aria-live="polite">
-          {validation().hasRowColConflict
-            ? 'Row or column conflict: only one person can occupy each row and each column.'
-            : 'All 6 guests are placed, but at least one clue or the murder rule is not satisfied yet.'}
-        </div>
+      <Show when={submission()?.status === 'incorrect' ? submission() : null}>
+        {(res) => {
+          const incorrect = () => res() as Extract<SubmissionResult, { status: 'incorrect' }>;
+          return (
+            <div class="status-notice" role="status" aria-live="polite">
+              {incorrect().hasRowColConflict
+                ? 'Row or column conflict: only one person can occupy each row and each column.'
+                : `Not quite — ${incorrect().correctCount} of ${incorrect().totalCount} guests are in the right spot.`}
+            </div>
+          );
+        }}
       </Show>
 
       <main class="workspace">
@@ -251,11 +258,14 @@ export function App() {
           <Toolbar
             toolMode={toolMode()}
             canUndo={history().length > 0}
+            canSubmit={canSubmit()}
+            isSolved={Boolean(solvedOutcome())}
             placedCount={placedCount()}
             totalCount={puzzle.characters.length}
             onSelectMode={setToolMode}
             onUndo={handleUndo}
             onReset={handleReset}
+            onSubmit={handleSubmit}
           />
 
           <Board
@@ -265,13 +275,14 @@ export function App() {
             roomLabelCoords={roomLabelCoords}
             characterColors={characterColors}
             selectedCharId={selectedCharId()}
-            hoveredCharId={hoveredCharId()}
+            activeHighlightCharId={activeHighlightCharId()}
             clueHighlights={clueHighlights()}
             toolMode={toolMode()}
             conflicts={conflicts()}
             solvedKillerId={solvedOutcome()?.killer.id ?? null}
             solvedVictimId={solvedOutcome()?.victim.id ?? null}
-            onCellPrimaryAction={handleCellPrimaryAction}
+            onCellTap={handleCellTap}
+            onCellFinalize={handleCellFinalize}
             onCellDragPaint={handleCellDragPaint}
             onCellRightClick={handleCellRightClick}
           />
@@ -309,12 +320,10 @@ export function App() {
           characterColors={characterColors}
           selectedCharId={selectedCharId()}
           placedRooms={placedRooms()}
-          checkedClues={checkedClues()}
           solvedKillerId={solvedOutcome()?.killer.id ?? null}
           solvedVictimId={solvedOutcome()?.victim.id ?? null}
           onSelectCharacter={handleSelectCharacter}
           onHoverCharacter={setHoveredCharId}
-          onToggleClueChecked={handleToggleClueChecked}
           onRemovePlacement={handleRemovePlacement}
         />
       </main>

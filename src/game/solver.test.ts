@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { case01 } from './puzzles/case01';
-import { coordKey, getClueHighlights, solvePuzzle, validatePlacements } from './solver';
+import {
+  coordKey,
+  getCharacterClueText,
+  getClueHighlights,
+  solvePuzzle,
+  validatePlacements,
+} from './solver';
 
 describe('Case 01: Midnight at Alder Manor', () => {
   it('has exactly one valid solution matching the declared ground truth', () => {
@@ -62,5 +68,15 @@ describe('Case 01: Midnight at Alder Manor', () => {
     const victor = getClueHighlights(case01, 'victor');
     expect([...victor.landmarkKeys]).toEqual(['3,3', '3,4']);
     expect([...victor.candidateKeys]).toEqual(['2,3', '2,4', '3,2', '3,5', '4,3', '4,4']);
+  });
+
+  it('always includes the core murder mechanic in the victim description', () => {
+    const victim = case01.characters.find((c) => c.role === 'victim')!;
+    const text = getCharacterClueText(victim);
+    expect(text).toContain('Victor was beside the dining table.');
+    expect(text).toContain('Victor was alone with the murderer.');
+
+    const suspect = case01.characters.find((c) => c.role === 'suspect')!;
+    expect(getCharacterClueText(suspect)).toBe(suspect.clueText);
   });
 });

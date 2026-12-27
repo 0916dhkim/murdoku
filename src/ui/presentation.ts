@@ -1,6 +1,9 @@
 import type { CharacterId, Coord, PuzzleDef, RoomId } from '../game/types';
 
-export type ToolMode = 'place' | 'note' | 'eliminate' | 'erase';
+export type ToolMode = 'guest' | 'eliminate' | 'erase';
+
+export const CLUE_HIGHLIGHT_COLOR = '#2b6cb0';
+export const HOLD_TO_FINALIZE_MS = 380;
 
 const ROOM_PALETTE = [
   '#eef2f7',

@@ -13,6 +13,10 @@ import type {
 import { getCellState } from '../game/board';
 import { coordKey, getTile } from '../game/solver';
 import type { ConflictSet } from '../game/solver';
+import {
+  CLUE_HIGHLIGHT_COLOR,
+  HOLD_TO_FINALIZE_MS,
+} from '../ui/presentation';
 import type { ToolMode } from '../ui/presentation';
 import { FEATURE_LABELS, FeatureIcon } from './FeatureIcon';
 
@@ -23,13 +27,14 @@ interface BoardProps {
   roomLabelCoords: Record<RoomId, Coord>;
   characterColors: Record<CharacterId, string>;
   selectedCharId: CharacterId;
-  hoveredCharId: CharacterId | null;
+  activeHighlightCharId: CharacterId | null;
   clueHighlights: ClueHighlights | null;
   toolMode: ToolMode;
   conflicts: ConflictSet;
   solvedKillerId: CharacterId | null;
   solvedVictimId: CharacterId | null;
-  onCellPrimaryAction: (row: number, col: number) => void;
+  onCellTap: (row: number, col: number) => void;
+  onCellFinalize: (row: number, col: number) => void;
   onCellDragPaint: (
     row: number,
     col: number,
@@ -43,13 +48,30 @@ export function Board(props: BoardProps) {
   const [dragAction, setDragAction] = createSignal<
     'eliminate-add' | 'eliminate-remove' | 'erase' | null
   >(null);
+  const [holdingKey, setHoldingKey] = createSignal<string | null>(null);
+
+  let holdTimer: number | null = null;
+  let holdTarget: { row: number; col: number; key: string } | null = null;
+  let holdCompleted = false;
+
+  const cancelHold = () => {
+    if (holdTimer != null) {
+      window.clearTimeout(holdTimer);
+      holdTimer = null;
+    }
+    holdTarget = null;
+    holdCompleted = false;
+    setHoldingKey(null);
+  };
 
   const handleWindowPointerUp = () => {
     setDragAction(null);
+    cancelHold();
   };
   window.addEventListener('pointerup', handleWindowPointerUp);
   onCleanup(() => {
     window.removeEventListener('pointerup', handleWindowPointerUp);
+    cancelHold();
   });
 
   const roomById = (): Record<string, RoomDef> => {
@@ -99,7 +121,45 @@ export function Board(props: BoardProps) {
       return;
     }
 
-    props.onCellPrimaryAction(tile.row, tile.col);
+    // Guest mode: short tap = note (or un-finalize same guest); long press = finalize
+    cancelHold();
+    const key = coordKey(tile.row, tile.col);
+    const current = getCellState(props.board, tile.row, tile.col);
+    const alreadySameGuest = current.placed === props.selectedCharId;
+
+    holdTarget = { row: tile.row, col: tile.col, key };
+    holdCompleted = false;
+
+    // Only show hold ring and finalize timer when finalizing would actually place/replace
+    if (!alreadySameGuest) {
+      setHoldingKey(key);
+      holdTimer = window.setTimeout(() => {
+        holdTimer = null;
+        holdCompleted = true;
+        setHoldingKey(null);
+        props.onCellFinalize(tile.row, tile.col);
+      }, HOLD_TO_FINALIZE_MS);
+    }
+  };
+
+  const handlePointerUp = (e: PointerEvent, tile: TileDef) => {
+    if (e.button !== 0 || tile.blocked) return;
+    if (props.toolMode !== 'guest') return;
+
+    const key = coordKey(tile.row, tile.col);
+    const shouldTap = holdTarget?.key === key && !holdCompleted;
+    cancelHold();
+
+    if (shouldTap) {
+      props.onCellTap(tile.row, tile.col);
+    }
+  };
+
+  const handlePointerLeave = (tile: TileDef) => {
+    const key = coordKey(tile.row, tile.col);
+    if (holdTarget?.key === key) {
+      cancelHold();
+    }
   };
 
   const handlePointerEnter = (tile: TileDef) => {
@@ -108,14 +168,38 @@ export function Board(props: BoardProps) {
     props.onCellDragPaint(tile.row, tile.col, action, false);
   };
 
+  const handleKeyDown = (e: KeyboardEvent, tile: TileDef) => {
+    if (tile.blocked) return;
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+
+    if (props.toolMode === 'eliminate') {
+      const current = getCellState(props.board, tile.row, tile.col);
+      props.onCellDragPaint(
+        tile.row,
+        tile.col,
+        current.eliminated ? 'eliminate-remove' : 'eliminate-add',
+        true,
+      );
+      return;
+    }
+    if (props.toolMode === 'erase') {
+      props.onCellDragPaint(tile.row, tile.col, 'erase', true);
+      return;
+    }
+    if (e.shiftKey) {
+      props.onCellFinalize(tile.row, tile.col);
+    } else {
+      props.onCellTap(tile.row, tile.col);
+    }
+  };
+
   const handleContextMenu = (e: MouseEvent, tile: TileDef) => {
     e.preventDefault();
     if (tile.blocked) return;
+    cancelHold();
     props.onCellRightClick(tile.row, tile.col);
   };
-
-  const highlightColor = () =>
-    props.hoveredCharId ? props.characterColors[props.hoveredCharId] : undefined;
 
   return (
     <div class="board-frame">
@@ -123,7 +207,8 @@ export function Board(props: BoardProps) {
         class="board-grid"
         style={{
           '--grid-size': props.puzzle.size,
-          ...(highlightColor() ? { '--highlight-color': highlightColor() } : {}),
+          '--highlight-color': CLUE_HIGHLIGHT_COLOR,
+          '--hold-duration': `${HOLD_TO_FINALIZE_MS}ms`,
         }}
         role="grid"
         aria-label={`${props.puzzle.title} crime scene grid`}
@@ -151,8 +236,10 @@ export function Board(props: BoardProps) {
             const isClueRoom = () => Boolean(props.clueHighlights?.roomIds.has(tile.roomId));
             const isClueCandidate = () => Boolean(props.clueHighlights?.candidateKeys.has(key));
             const isClueLandmark = () => Boolean(props.clueHighlights?.landmarkKeys.has(key));
-            const isHoveredToken = () =>
-              props.hoveredCharId != null && cellState().placed === props.hoveredCharId;
+            const isHighlightedToken = () =>
+              props.activeHighlightCharId != null &&
+              cellState().placed === props.activeHighlightCharId;
+            const isHolding = () => holdingKey() === key;
 
             return (
               <button
@@ -178,7 +265,11 @@ export function Board(props: BoardProps) {
                   placedChar() ? `, ${placedChar()!.name}` : ''
                 }`}
                 onPointerDown={(e) => handlePointerDown(e, tile)}
+                onPointerUp={(e) => handlePointerUp(e, tile)}
+                onPointerLeave={() => handlePointerLeave(tile)}
+                onPointerCancel={() => cancelHold()}
                 onPointerEnter={() => handlePointerEnter(tile)}
+                onKeyDown={(e) => handleKeyDown(e, tile)}
                 onContextMenu={(e) => handleContextMenu(e, tile)}
               >
                 <Show when={isLabelCell()}>
@@ -208,7 +299,7 @@ export function Board(props: BoardProps) {
                       classList={{
                         'is-victim': ch().role === 'victim',
                         'is-selected-char': ch().id === props.selectedCharId,
-                        'is-hovered-token': isHoveredToken(),
+                        'is-hovered-token': isHighlightedToken(),
                       }}
                       style={{ '--char-color': props.characterColors[ch().id] }}
                     >
@@ -251,6 +342,18 @@ export function Board(props: BoardProps) {
                       )}
                     </For>
                   </div>
+                </Show>
+
+                <Show when={isHolding()}>
+                  <svg
+                    class="hold-ring"
+                    viewBox="0 0 44 44"
+                    aria-hidden="true"
+                    style={{ '--hold-color': props.characterColors[props.selectedCharId] }}
+                  >
+                    <circle class="hold-ring-track" cx="22" cy="22" r="18" />
+                    <circle class="hold-ring-progress" cx="22" cy="22" r="18" />
+                  </svg>
                 </Show>
               </button>
             );

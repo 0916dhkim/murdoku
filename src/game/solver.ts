@@ -283,6 +283,21 @@ export function solvePuzzle(
   return solutions;
 }
 
+export function getCharacterClueText(character: {
+  name: string;
+  role: 'suspect' | 'victim';
+  clueText: string;
+}): string {
+  if (character.role !== 'victim') {
+    return character.clueText;
+  }
+  const coreRule = `${character.name} was alone with the murderer.`;
+  if (character.clueText.toLowerCase().includes('alone with the murderer')) {
+    return character.clueText;
+  }
+  return `${character.clueText} ${coreRule}`;
+}
+
 export function getClueHighlights(
   puzzle: PuzzleDef,
   characterId: CharacterId,
