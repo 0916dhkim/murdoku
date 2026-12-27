@@ -67,6 +67,24 @@ describe('board game logic', () => {
     expect(getPlacements(case01, board)).toEqual({ alice: { row: 1, col: 2 } });
   });
 
+  it('finalizing a character removes all notes for that character while keeping other characters notes', () => {
+    let board = createEmptyBoard();
+
+    board = toggleCharacterNote(case01, board, 0, 1, 'alice').board;
+    board = toggleCharacterNote(case01, board, 0, 1, 'bruno').board;
+    board = toggleCharacterNote(case01, board, 1, 2, 'alice').board;
+    board = toggleCharacterNote(case01, board, 3, 6, 'alice').board;
+    board = toggleCharacterNote(case01, board, 3, 6, 'elena').board;
+
+    const res = finalizeCharacterPlacement(case01, board, 0, 1, 'alice');
+    expect(res.changed).toBe(true);
+
+    // Alice's notes are cleared everywhere (including the finalized tile and distant tiles)
+    expect(getCellState(res.board, 0, 1).notes).toEqual(['bruno']);
+    expect(getCellState(res.board, 1, 2).notes).toEqual([]);
+    expect(getCellState(res.board, 3, 6).notes).toEqual(['elena']);
+  });
+
   it('prevents Add interactions (tap, note, finalize) on eliminated (X) tiles', () => {
     let board = createEmptyBoard();
     board = setCellEliminated(case01, board, 0, 0, true).board;
@@ -83,8 +101,8 @@ describe('board game logic', () => {
 
   it('finalizing a tile crosses out all open unoccupied tiles in the same row and column', () => {
     let board = createEmptyBoard();
-    // Add a note on (0,0), pre-mark (0,5) eliminated, and place clara at (1,3)
-    board = toggleCharacterNote(case01, board, 0, 0, 'clara').board;
+    // Add a note for dorian on (0,0), pre-mark (0,5) eliminated, and place clara at (1,3)
+    board = toggleCharacterNote(case01, board, 0, 0, 'dorian').board;
     board = setCellEliminated(case01, board, 0, 5, true).board;
     board = finalizeCharacterPlacement(case01, board, 1, 3, 'clara').board;
 
@@ -94,7 +112,7 @@ describe('board game logic', () => {
     expect(res.changed).toBe(true);
 
     expect(getCellState(res.board, 0, 0).eliminated).toBe(true);
-    expect(getCellState(res.board, 0, 0).notes).toEqual(['clara']);
+    expect(getCellState(res.board, 0, 0).notes).toEqual(['dorian']);
     expect(getCellState(res.board, 0, 4).eliminated).toBe(true);
     expect(getCellState(res.board, 0, 2).eliminated).toBe(false); // blocked bookcase
     expect(getCellState(res.board, 0, 6).eliminated).toBe(false); // blocked fountain

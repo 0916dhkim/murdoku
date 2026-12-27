@@ -113,8 +113,9 @@ export function tapGuestTile(
 }
 
 /**
- * Finalizes (locks) a character's position on a tile, removing them from any prior tile
- * and crossing out all other open, unoccupied tiles in the same row and column.
+ * Finalizes (locks) a character's position on a tile, removing them from any prior tile,
+ * clearing all notes for that character across the board, and crossing out all other open,
+ * unoccupied tiles in the same row and column.
  * Ignored on blocked or eliminated (X) tiles.
  */
 export function finalizeCharacterPlacement(
@@ -136,10 +137,16 @@ export function finalizeCharacterPlacement(
 
   const draft = cloneBoard(board);
 
-  // Ensure each character occupies at most one tile on the board
+  // Ensure each character occupies at most one tile and remove all of their notes across the board
   for (const [existingKey, cell] of Object.entries(draft)) {
-    if (cell.placed === characterId) {
-      draft[existingKey] = { ...cell, placed: null };
+    const hadPlaced = cell.placed === characterId;
+    const hadNote = cell.notes.includes(characterId);
+    if (hadPlaced || hadNote) {
+      draft[existingKey] = {
+        ...cell,
+        placed: hadPlaced ? null : cell.placed,
+        notes: hadNote ? cell.notes.filter((id) => id !== characterId) : cell.notes,
+      };
     }
   }
 
