@@ -15,10 +15,19 @@ import { coordKey, getTile } from '../game/solver';
 import type { ConflictSet } from '../game/solver';
 import {
   CLUE_HIGHLIGHT_COLOR,
+  FINALIZE_RIPPLE_STEP_MS,
+  HOLD_ANIMATION_DELAY_MS,
+  HOLD_RING_FILL_MS,
   HOLD_TO_FINALIZE_MS,
 } from '../ui/presentation';
 import type { ToolMode } from '../ui/presentation';
 import { FEATURE_LABELS, FeatureIcon } from './FeatureIcon';
+
+export interface FinalizeRipple {
+  id: number;
+  origin: Coord;
+  eliminatedKeys: Set<string>;
+}
 
 interface BoardProps {
   puzzle: PuzzleDef;
@@ -29,6 +38,7 @@ interface BoardProps {
   selectedCharId: CharacterId;
   activeHighlightCharId: CharacterId | null;
   clueHighlights: ClueHighlights | null;
+  finalizeRipple: FinalizeRipple | null;
   toolMode: ToolMode;
   conflicts: ConflictSet;
   solvedKillerId: CharacterId | null;
@@ -50,11 +60,16 @@ export function Board(props: BoardProps) {
   >(null);
   const [holdingKey, setHoldingKey] = createSignal<string | null>(null);
 
+  let holdVisualTimer: number | null = null;
   let holdTimer: number | null = null;
   let holdTarget: { row: number; col: number; key: string } | null = null;
   let holdCompleted = false;
 
   const cancelHold = () => {
+    if (holdVisualTimer != null) {
+      window.clearTimeout(holdVisualTimer);
+      holdVisualTimer = null;
+    }
     if (holdTimer != null) {
       window.clearTimeout(holdTimer);
       holdTimer = null;
@@ -121,7 +136,7 @@ export function Board(props: BoardProps) {
       return;
     }
 
-    // Guest mode: short tap = note (or un-finalize same guest); long press = finalize
+    // Add mode: short tap = note (or un-finalize same guest); long press = finalize
     cancelHold();
     const key = coordKey(tile.row, tile.col);
     const current = getCellState(props.board, tile.row, tile.col);
@@ -130,9 +145,14 @@ export function Board(props: BoardProps) {
     holdTarget = { row: tile.row, col: tile.col, key };
     holdCompleted = false;
 
-    // Only show hold ring and finalize timer when finalizing would actually place/replace
     if (!alreadySameGuest) {
-      setHoldingKey(key);
+      holdVisualTimer = window.setTimeout(() => {
+        holdVisualTimer = null;
+        if (holdTarget?.key === key && !holdCompleted) {
+          setHoldingKey(key);
+        }
+      }, HOLD_ANIMATION_DELAY_MS);
+
       holdTimer = window.setTimeout(() => {
         holdTimer = null;
         holdCompleted = true;
@@ -144,7 +164,7 @@ export function Board(props: BoardProps) {
 
   const handlePointerUp = (e: PointerEvent, tile: TileDef) => {
     if (e.button !== 0 || tile.blocked) return;
-    if (props.toolMode !== 'guest') return;
+    if (props.toolMode !== 'add') return;
 
     const key = coordKey(tile.row, tile.col);
     const shouldTap = holdTarget?.key === key && !holdCompleted;
@@ -208,7 +228,7 @@ export function Board(props: BoardProps) {
         style={{
           '--grid-size': props.puzzle.size,
           '--highlight-color': CLUE_HIGHLIGHT_COLOR,
-          '--hold-duration': `${HOLD_TO_FINALIZE_MS}ms`,
+          '--hold-duration': `${HOLD_RING_FILL_MS}ms`,
         }}
         role="grid"
         aria-label={`${props.puzzle.title} crime scene grid`}
@@ -241,6 +261,25 @@ export function Board(props: BoardProps) {
               cellState().placed === props.activeHighlightCharId;
             const isHolding = () => holdingKey() === key;
 
+            const isRippleEliminating = () =>
+              Boolean(props.finalizeRipple?.eliminatedKeys.has(key));
+            const rippleDelay = () => {
+              const ripple = props.finalizeRipple;
+              if (!ripple || !ripple.eliminatedKeys.has(key)) return undefined;
+              const distance =
+                Math.abs(tile.row - ripple.origin.row) +
+                Math.abs(tile.col - ripple.origin.col);
+              return `${distance * FINALIZE_RIPPLE_STEP_MS}ms`;
+            };
+            const isJustFinalized = () => {
+              const ripple = props.finalizeRipple;
+              return Boolean(
+                ripple &&
+                  ripple.origin.row === tile.row &&
+                  ripple.origin.col === tile.col,
+              );
+            };
+
             return (
               <button
                 type="button"
@@ -249,6 +288,7 @@ export function Board(props: BoardProps) {
                 classList={{
                   'is-blocked': Boolean(tile.blocked),
                   'is-eliminated': !tile.blocked && cellState().eliminated && !placedChar(),
+                  'is-ripple-eliminating': isRippleEliminating(),
                   'is-conflict-line': !tile.blocked && inConflictLine(),
                   'is-conflict': hasConflict(),
                   'is-solved-killer': isSolvedKiller(),
@@ -257,7 +297,10 @@ export function Board(props: BoardProps) {
                   'is-clue-candidate': isClueCandidate(),
                   'is-clue-landmark': isClueLandmark(),
                 }}
-                style={{ '--room-bg': props.roomColors[tile.roomId] }}
+                style={{
+                  '--room-bg': props.roomColors[tile.roomId],
+                  ...(rippleDelay() ? { '--ripple-delay': rippleDelay() } : {}),
+                }}
                 disabled={tile.blocked}
                 aria-label={`${room().name}, row ${tile.row + 1} column ${tile.col + 1}${
                   tile.feature ? `, ${FEATURE_LABELS[tile.feature]}` : ''
@@ -300,6 +343,7 @@ export function Board(props: BoardProps) {
                         'is-victim': ch().role === 'victim',
                         'is-selected-char': ch().id === props.selectedCharId,
                         'is-hovered-token': isHighlightedToken(),
+                        'is-just-finalized': isJustFinalized(),
                       }}
                       style={{ '--char-color': props.characterColors[ch().id] }}
                     >
@@ -316,7 +360,11 @@ export function Board(props: BoardProps) {
                 </Show>
 
                 <Show when={!tile.blocked && !placedChar() && cellState().eliminated}>
-                  <span class="tile-x-mark" aria-hidden="true">
+                  <span
+                    class="tile-x-mark"
+                    classList={{ 'is-animated': isRippleEliminating() }}
+                    aria-hidden="true"
+                  >
                     ×
                   </span>
                 </Show>

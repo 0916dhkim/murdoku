@@ -63,6 +63,36 @@ describe('board game logic', () => {
     expect(getPlacements(case01, board)).toEqual({ alice: { row: 1, col: 2 } });
   });
 
+  it('finalizing a tile crosses out all open unoccupied tiles in the same row and column', () => {
+    let board = createEmptyBoard();
+    // Add a note on (0,0) and finalize bruno on (0,3) first to verify notes are preserved and placed guests aren't overwritten
+    board = toggleCharacterNote(case01, board, 0, 0, 'clara').board;
+    board = finalizeCharacterPlacement(case01, board, 0, 3, 'bruno').board;
+
+    // Now finalize alice at (0,1): row 0 has blocked (0,4) and bruno at (0,3); col 1 is all open (1,1..5,1)
+    const res = finalizeCharacterPlacement(case01, board, 0, 1, 'alice');
+    expect(res.changed).toBe(true);
+
+    // Row 0 open tiles (0,0), (0,2), (0,5) are eliminated; (0,3) keeps bruno; (0,4) is blocked
+    expect(getCellState(res.board, 0, 0).eliminated).toBe(true);
+    expect(getCellState(res.board, 0, 0).notes).toEqual(['clara']);
+    expect(getCellState(res.board, 0, 2).eliminated).toBe(true);
+    expect(getCellState(res.board, 0, 3).placed).toBe('bruno');
+    expect(getCellState(res.board, 0, 3).eliminated).toBe(false);
+    expect(getCellState(res.board, 0, 4).eliminated).toBe(false);
+    expect(getCellState(res.board, 0, 5).eliminated).toBe(true);
+
+    // Col 1 open tiles (1,1)..(5,1) are newly eliminated and reported in autoEliminatedKeys
+    for (let r = 1; r < case01.size; r++) {
+      expect(getCellState(res.board, r, 1).eliminated).toBe(true);
+      expect(res.autoEliminatedKeys).toContain(`${r},1`);
+    }
+    // (0,0) was already eliminated by bruno in row 0, so not re-reported as newly eliminated
+    expect(res.autoEliminatedKeys).not.toContain('0,0');
+    expect(res.autoEliminatedKeys).not.toContain('0,3');
+    expect(res.autoEliminatedKeys).not.toContain('0,4');
+  });
+
   it('rejects all mutations on blocked tiles', () => {
     const board = createEmptyBoard();
     // (0, 4) is blocked fountain

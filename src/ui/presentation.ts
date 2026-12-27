@@ -1,9 +1,12 @@
 import type { CharacterId, Coord, PuzzleDef, RoomId } from '../game/types';
 
-export type ToolMode = 'guest' | 'eliminate' | 'erase';
+export type ToolMode = 'add' | 'eliminate' | 'erase';
 
 export const CLUE_HIGHLIGHT_COLOR = '#2b6cb0';
-export const HOLD_TO_FINALIZE_MS = 380;
+export const HOLD_TO_FINALIZE_MS = 760;
+export const HOLD_ANIMATION_DELAY_MS = 140;
+export const HOLD_RING_FILL_MS = HOLD_TO_FINALIZE_MS - HOLD_ANIMATION_DELAY_MS;
+export const FINALIZE_RIPPLE_STEP_MS = 45;
 
 const ROOM_PALETTE = [
   '#eef2f7',

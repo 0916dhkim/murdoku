@@ -14,7 +14,7 @@ interface ToolbarProps {
 }
 
 const MODES: { id: ToolMode; label: string; shortcut: string; hint: string }[] = [
-  { id: 'guest', label: 'Guest', shortcut: 'G', hint: 'Tap to note · Hold to finalize guest' },
+  { id: 'add', label: 'Add', shortcut: 'A', hint: 'Tap to note · Hold to finalize' },
   { id: 'eliminate', label: 'Mark ×', shortcut: 'X', hint: 'Mark impossible squares (or right-click)' },
   { id: 'erase', label: 'Erase', shortcut: 'E', hint: 'Clear squares' },
 ];

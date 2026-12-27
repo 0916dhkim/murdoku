@@ -11,6 +11,7 @@ import { coordKey, getTile, validatePlacements } from './solver';
 export interface BoardTransition {
   board: BoardState;
   changed: boolean;
+  autoEliminatedKeys?: string[];
 }
 
 export type SubmissionResult =
@@ -107,7 +108,8 @@ export function tapGuestTile(
 }
 
 /**
- * Finalizes (locks) a character's position on a tile, removing them from any prior tile.
+ * Finalizes (locks) a character's position on a tile, removing them from any prior tile
+ * and crossing out all other open, unoccupied tiles in the same row and column.
  */
 export function finalizeCharacterPlacement(
   puzzle: PuzzleDef,
@@ -141,7 +143,25 @@ export function finalizeCharacterPlacement(
     eliminated: false,
     notes: current.notes,
   };
-  return { board: draft, changed: true };
+
+  // Cross out all other open, unoccupied tiles in the same row and column
+  const autoEliminatedKeys: string[] = [];
+  for (const tile of puzzle.tiles) {
+    if (tile.blocked) continue;
+    if (tile.row !== row && tile.col !== col) continue;
+    if (tile.row === row && tile.col === col) continue;
+
+    const targetKey = coordKey(tile.row, tile.col);
+    const targetCell = draft[targetKey] ?? createEmptyCell();
+    if (targetCell.placed != null) continue;
+
+    if (!targetCell.eliminated) {
+      draft[targetKey] = { ...targetCell, eliminated: true };
+      autoEliminatedKeys.push(targetKey);
+    }
+  }
+
+  return { board: draft, changed: true, autoEliminatedKeys };
 }
 
 export function removeCharacterPlacement(

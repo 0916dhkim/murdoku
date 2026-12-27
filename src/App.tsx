@@ -21,6 +21,7 @@ import {
 } from './ui/presentation';
 import type { ToolMode } from './ui/presentation';
 import { Board } from './components/Board';
+import type { FinalizeRipple } from './components/Board';
 import { SuspectPanel } from './components/SuspectPanel';
 import { Toolbar } from './components/Toolbar';
 import { SolvedBanner } from './components/SolvedBanner';
@@ -38,9 +39,21 @@ export function App() {
     puzzle.characters[0].id,
   );
   const [hoveredCharId, setHoveredCharId] = createSignal<CharacterId | null>(null);
-  const [toolMode, setToolMode] = createSignal<ToolMode>('guest');
+  const [toolMode, setToolMode] = createSignal<ToolMode>('add');
   const [submission, setSubmission] = createSignal<SubmissionResult | null>(null);
+  const [finalizeRipple, setFinalizeRipple] = createSignal<FinalizeRipple | null>(null);
   const [showRules, setShowRules] = createSignal(false);
+
+  let rippleCounter = 0;
+  let rippleTimer: number | null = null;
+  const clearRipple = () => {
+    if (rippleTimer != null) {
+      window.clearTimeout(rippleTimer);
+      rippleTimer = null;
+    }
+    setFinalizeRipple(null);
+  };
+  onCleanup(clearRipple);
 
   const roomNameById: Record<string, string> = {};
   for (const room of puzzle.rooms) {
@@ -93,7 +106,27 @@ export function App() {
   };
 
   const handleCellFinalize = (row: number, col: number) => {
-    applyTransition(finalizeCharacterPlacement(puzzle, board(), row, col, selectedCharId()));
+    const transition = finalizeCharacterPlacement(
+      puzzle,
+      board(),
+      row,
+      col,
+      selectedCharId(),
+    );
+    applyTransition(transition);
+    if (transition.changed) {
+      clearRipple();
+      rippleCounter += 1;
+      setFinalizeRipple({
+        id: rippleCounter,
+        origin: { row, col },
+        eliminatedKeys: new Set(transition.autoEliminatedKeys ?? []),
+      });
+      rippleTimer = window.setTimeout(() => {
+        rippleTimer = null;
+        setFinalizeRipple(null);
+      }, 720);
+    }
   };
 
   const handleCellDragPaint = (
@@ -119,8 +152,8 @@ export function App() {
 
   const handleSelectCharacter = (id: CharacterId) => {
     setSelectedCharId(id);
-    if (toolMode() !== 'guest') {
-      setToolMode('guest');
+    if (toolMode() !== 'add') {
+      setToolMode('add');
     }
   };
 
@@ -136,6 +169,7 @@ export function App() {
     const h = history();
     if (h.length === 0) return;
     const previous = h[h.length - 1];
+    clearRipple();
     setHistory(h.slice(0, -1));
     setSubmission(null);
     setBoard(previous);
@@ -145,6 +179,7 @@ export function App() {
     if (Object.keys(board()).length > 0) {
       setHistory((h) => [...h.slice(-99), board()]);
     }
+    clearRipple();
     setSubmission(null);
     setBoard(createEmptyBoard());
   };
@@ -164,8 +199,8 @@ export function App() {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
 
     const key = e.key.toLowerCase();
-    if (key === 'g') {
-      setToolMode('guest');
+    if (key === 'a') {
+      setToolMode('add');
       return;
     }
     if (key === 'x') {
@@ -277,6 +312,7 @@ export function App() {
             selectedCharId={selectedCharId()}
             activeHighlightCharId={activeHighlightCharId()}
             clueHighlights={clueHighlights()}
+            finalizeRipple={finalizeRipple()}
             toolMode={toolMode()}
             conflicts={conflicts()}
             solvedKillerId={solvedOutcome()?.killer.id ?? null}
