@@ -225,7 +225,9 @@ export function App() {
     <div class="app-shell">
       <header class="app-header">
         <div class="case-heading">
-          <div class="case-kicker">Case #{puzzle.number} · 6×6 Logic Mystery</div>
+          <div class="case-kicker">
+            Case #{puzzle.number} · {puzzle.size}×{puzzle.size} Logic Mystery
+          </div>
           <h1 class="case-title">{puzzle.title}</h1>
           <p class="case-subtitle">{puzzle.subtitle}</p>
         </div>
@@ -243,13 +245,14 @@ export function App() {
         <section class="rules-drawer" aria-label="How to play">
           <ol class="rules-list">
             <li>
-              <strong>One per row &amp; column:</strong> Finalize all six guests on the 6×6 map
-              with exactly one person in each row and each column.
+              <strong>One per row &amp; column:</strong> Finalize all {puzzle.characters.length}{' '}
+              guests on the {puzzle.size}×{puzzle.size} map with exactly one person in each row and
+              each column.
             </li>
             <li>
               <strong>Every clue is true:</strong> Use room boundaries, standable items (chairs,
-              rugs), and blocked fixtures (desk, table, fireplace, fountain) to deduce each spot.
-              &ldquo;Beside&rdquo; means directly up, down, left, or right in the same room.
+              rugs), and blocked fixtures to deduce each spot. &ldquo;Beside&rdquo; means directly
+              up, down, left, or right in the same room.
             </li>
             <li>
               <strong>Find the killer:</strong> The victim was alone in a room with the murderer.
@@ -257,7 +260,7 @@ export function App() {
             <li>
               <strong>Controls:</strong> Click a tile to toggle a note; <strong>press &amp; hold</strong>{' '}
               to finalize the selected guest. Right-click any tile to toggle ×. Click{' '}
-              <strong>Submit</strong> once all six guests are finalized.
+              <strong>Submit</strong> once all {puzzle.characters.length} guests are finalized.
             </li>
           </ol>
         </section>

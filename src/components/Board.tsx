@@ -24,7 +24,7 @@ import type { ToolMode } from '../ui/presentation';
 import {
   FEATURE_LABELS,
   getTileFeatureSprite,
-  isConnectedTableEdge,
+  isConnectedFixtureEdge,
 } from '../ui/sprites';
 import type { SpriteRef } from '../ui/sprites';
 import { TileSprite } from './TileSprite';
@@ -123,8 +123,8 @@ export function Board(props: BoardProps) {
     if (!bottom || bottom.roomId !== tile.roomId) classes.push('wall-bottom');
     if (!left || left.roomId !== tile.roomId) classes.push('wall-left');
 
-    if (isConnectedTableEdge(props.puzzle, tile, 'left')) classes.push('seam-left-none');
-    if (isConnectedTableEdge(props.puzzle, tile, 'right')) classes.push('seam-right-none');
+    if (isConnectedFixtureEdge(props.puzzle, tile, 'left')) classes.push('seam-left-none');
+    if (isConnectedFixtureEdge(props.puzzle, tile, 'right')) classes.push('seam-right-none');
 
     return classes.join(' ');
   };

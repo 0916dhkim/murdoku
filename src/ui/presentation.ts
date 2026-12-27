@@ -13,8 +13,8 @@ const SUSPECT_PALETTE = [
   '#1f6f4c',
   '#9c5024',
   '#644196',
-  '#a63a5a',
-  '#35626d',
+  '#b57b1c',
+  '#0f766e',
 ];
 
 const VICTIM_COLOR = '#b5312c';

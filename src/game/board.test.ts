@@ -83,43 +83,46 @@ describe('board game logic', () => {
 
   it('finalizing a tile crosses out all open unoccupied tiles in the same row and column', () => {
     let board = createEmptyBoard();
-    // Add a note on (0,0) and pre-mark (0,5) eliminated, plus place bruno at (1,3)
+    // Add a note on (0,0), pre-mark (0,5) eliminated, and place clara at (1,3)
     board = toggleCharacterNote(case01, board, 0, 0, 'clara').board;
     board = setCellEliminated(case01, board, 0, 5, true).board;
-    board = finalizeCharacterPlacement(case01, board, 1, 3, 'bruno').board;
+    board = finalizeCharacterPlacement(case01, board, 1, 3, 'clara').board;
 
-    // Finalize alice at (0,1): row 0 has open (0,0), (0,2), blocked (0,4), already-X (0,3) & (0,5);
-    // col 1 has open (2,1)..(5,1) and already-X (1,1) from bruno's row 1.
+    // Finalize alice at (0,1): row 0 has open (0,0), (0,4), blocked (0,2) & (0,6), already-X (0,3) & (0,5);
+    // col 1 has open (2,1)..(5,1), blocked (6,1), and already-X (1,1) from clara's row 1.
     const res = finalizeCharacterPlacement(case01, board, 0, 1, 'alice');
     expect(res.changed).toBe(true);
 
     expect(getCellState(res.board, 0, 0).eliminated).toBe(true);
     expect(getCellState(res.board, 0, 0).notes).toEqual(['clara']);
-    expect(getCellState(res.board, 0, 2).eliminated).toBe(true);
-    expect(getCellState(res.board, 0, 4).eliminated).toBe(false);
-    expect(getCellState(res.board, 1, 3).placed).toBe('bruno');
+    expect(getCellState(res.board, 0, 4).eliminated).toBe(true);
+    expect(getCellState(res.board, 0, 2).eliminated).toBe(false); // blocked bookcase
+    expect(getCellState(res.board, 0, 6).eliminated).toBe(false); // blocked fountain
+    expect(getCellState(res.board, 6, 1).eliminated).toBe(false); // blocked fireplace
+    expect(getCellState(res.board, 1, 3).placed).toBe('clara');
 
-    for (let r = 2; r < case01.size; r++) {
+    for (let r = 2; r <= 5; r++) {
       expect(getCellState(res.board, r, 1).eliminated).toBe(true);
       expect(res.autoEliminatedKeys).toContain(`${r},1`);
     }
     expect(res.autoEliminatedKeys).toContain('0,0');
-    expect(res.autoEliminatedKeys).toContain('0,2');
-    // Already eliminated tiles are not re-reported as newly eliminated
+    expect(res.autoEliminatedKeys).toContain('0,4');
+    // Already eliminated or blocked tiles are not re-reported
     expect(res.autoEliminatedKeys).not.toContain('0,5');
     expect(res.autoEliminatedKeys).not.toContain('1,1');
-    expect(res.autoEliminatedKeys).not.toContain('0,4');
+    expect(res.autoEliminatedKeys).not.toContain('0,2');
+    expect(res.autoEliminatedKeys).not.toContain('6,1');
   });
 
   it('rejects all mutations on blocked tiles', () => {
     const board = createEmptyBoard();
-    // (0, 4) is blocked fountain
-    expect(tapGuestTile(case01, board, 0, 4, 'alice').changed).toBe(false);
-    expect(finalizeCharacterPlacement(case01, board, 0, 4, 'alice').changed).toBe(false);
-    expect(toggleCharacterNote(case01, board, 0, 4, 'alice').changed).toBe(false);
-    expect(setCellEliminated(case01, board, 0, 4, true).changed).toBe(false);
-    expect(toggleTileMarkOrClearPlacement(case01, board, 0, 4).changed).toBe(false);
-    expect(eraseCell(case01, board, 0, 4).changed).toBe(false);
+    // (0, 6) is blocked fountain, (2, 3) is blocked piano
+    expect(tapGuestTile(case01, board, 0, 6, 'alice').changed).toBe(false);
+    expect(finalizeCharacterPlacement(case01, board, 2, 3, 'alice').changed).toBe(false);
+    expect(toggleCharacterNote(case01, board, 0, 6, 'alice').changed).toBe(false);
+    expect(setCellEliminated(case01, board, 0, 6, true).changed).toBe(false);
+    expect(toggleTileMarkOrClearPlacement(case01, board, 0, 6).changed).toBe(false);
+    expect(eraseCell(case01, board, 0, 6).changed).toBe(false);
   });
 
   it('manages notes, eliminations, removal, and erase cleanly', () => {
@@ -140,8 +143,8 @@ describe('board game logic', () => {
       notes: [],
     });
 
-    board = finalizeCharacterPlacement(case01, board, 1, 3, 'bruno').board;
-    board = removeCharacterPlacement(board, 'bruno').board;
+    board = finalizeCharacterPlacement(case01, board, 1, 3, 'clara').board;
+    board = removeCharacterPlacement(board, 'clara').board;
     expect(getPlacements(case01, board)).toEqual({});
   });
 
@@ -153,34 +156,35 @@ describe('board game logic', () => {
     expect(submitBoard(case01, board)).toEqual({
       status: 'incomplete',
       placedCount: 1,
-      totalCount: 6,
+      totalCount: 7,
     });
 
-    // Place remaining 5 with clara and dorian swapped -> wrong
-    board = finalizeCharacterPlacement(case01, board, 1, 3, 'bruno').board;
-    board = finalizeCharacterPlacement(case01, board, 4, 5, 'clara').board;
-    board = finalizeCharacterPlacement(case01, board, 3, 2, 'dorian').board;
-    board = finalizeCharacterPlacement(case01, board, 5, 0, 'elena').board;
-    board = finalizeCharacterPlacement(case01, board, 2, 4, 'victor').board;
+    // Place remaining 6 with felix and victor swapped -> wrong
+    board = finalizeCharacterPlacement(case01, board, 2, 0, 'bruno').board;
+    board = finalizeCharacterPlacement(case01, board, 1, 3, 'clara').board;
+    board = finalizeCharacterPlacement(case01, board, 6, 2, 'dorian').board;
+    board = finalizeCharacterPlacement(case01, board, 3, 6, 'elena').board;
+    board = finalizeCharacterPlacement(case01, board, 4, 4, 'felix').board;
+    board = finalizeCharacterPlacement(case01, board, 5, 5, 'victor').board;
 
     expect(submitBoard(case01, board)).toEqual({
       status: 'incorrect',
       hasRowColConflict: false,
-      correctCount: 4,
-      totalCount: 6,
+      correctCount: 5,
+      totalCount: 7,
     });
 
-    // Fix clara and dorian -> solved
-    board = finalizeCharacterPlacement(case01, board, 3, 2, 'clara').board;
-    board = finalizeCharacterPlacement(case01, board, 4, 5, 'dorian').board;
+    // Fix felix and victor -> solved
+    board = finalizeCharacterPlacement(case01, board, 5, 5, 'felix').board;
+    board = finalizeCharacterPlacement(case01, board, 4, 4, 'victor').board;
 
     const solved = submitBoard(case01, board);
     expect(solved.status).toBe('solved');
     if (solved.status === 'solved') {
-      expect(solved.outcome.killer.id).toBe('dorian');
+      expect(solved.outcome.killer.id).toBe('felix');
       expect(solved.outcome.victim.id).toBe('victor');
       expect(solved.outcome.room.id).toBe('dining');
     }
-    expect(getSolvedOutcome(case01, board)?.killer.id).toBe('dorian');
+    expect(getSolvedOutcome(case01, board)?.killer.id).toBe('felix');
   });
 });

@@ -10,7 +10,7 @@ import {
   validatePlacements,
 } from './solver';
 
-describe('Case 01: Midnight at Alder Manor', () => {
+describe('Case 01: Midnight at Blackwood Estate (7x7)', () => {
   it('has exactly one valid solution matching the declared ground truth', () => {
     const solutions = solvePuzzle(case01, { maxSolutions: 10 });
     expect(solutions).toHaveLength(1);
@@ -23,13 +23,13 @@ describe('Case 01: Midnight at Alder Manor', () => {
     const result = validatePlacements(case01, case01.solution.placements);
     expect(result.isComplete).toBe(true);
     expect(result.isValid).toBe(true);
-    expect(result.killerId).toBe('dorian');
+    expect(result.killerId).toBe('felix');
     expect(result.victimId).toBe('victor');
     expect(result.violatedClueIds).toEqual([]);
   });
 
   it('rejects partial boards as incomplete', () => {
-    const { dorian: _omitted, ...partial } = case01.solution.placements;
+    const { felix: _omitted, ...partial } = case01.solution.placements;
     const result = validatePlacements(case01, partial);
     expect(result.isComplete).toBe(false);
     expect(result.isValid).toBe(false);
@@ -48,7 +48,7 @@ describe('Case 01: Midnight at Alder Manor', () => {
     }
   });
 
-  it('computes accurate clue highlights including landmarks, rooms, and every solution coord', () => {
+  it('computes accurate clue highlights including landmarks and every solution coord', () => {
     for (const character of case01.characters) {
       const highlights = getClueHighlights(case01, character.id);
       const sol = case01.solution.placements[character.id];
@@ -56,39 +56,45 @@ describe('Case 01: Midnight at Alder Manor', () => {
     }
 
     const alice = getClueHighlights(case01, 'alice');
-    expect([...alice.roomIds]).toEqual(['library']);
+    expect([...alice.landmarkKeys]).toEqual(['0,2']);
     expect([...alice.candidateKeys]).toEqual(['0,1', '1,2']);
 
     const clara = getClueHighlights(case01, 'clara');
-    expect([...clara.landmarkKeys]).toEqual(['3,0']);
-    expect([...clara.candidateKeys]).toEqual(['3,1', '3,2', '3,5']);
+    expect([...clara.landmarkKeys]).toEqual(['2,3', '2,4']);
+    expect([...clara.candidateKeys]).toEqual(['1,3', '1,4']);
 
     const elena = getClueHighlights(case01, 'elena');
-    expect([...elena.landmarkKeys]).toEqual(['4,0']);
-    expect([...elena.candidateKeys]).toEqual(['4,1', '5,0']);
+    expect([...elena.landmarkKeys]).toEqual(['2,6']);
+    expect([...elena.candidateKeys]).toEqual(['1,6', '2,5', '3,6']);
+
+    const dorian = getClueHighlights(case01, 'dorian');
+    expect([...dorian.landmarkKeys]).toEqual(['6,1']);
+    expect([...dorian.candidateKeys]).toEqual(['5,1', '6,0', '6,2']);
 
     const victor = getClueHighlights(case01, 'victor');
-    expect([...victor.landmarkKeys]).toEqual(['3,3', '3,4']);
-    expect([...victor.candidateKeys]).toEqual(['2,3', '2,4', '3,5', '4,4']);
+    expect([...victor.landmarkKeys]).toEqual(['4,5', '4,6']);
+    expect([...victor.candidateKeys]).toEqual(['4,4', '5,5', '5,6']);
   });
 
   it('requires "beside" adjacency to stay within the same room and never cross walls', () => {
-    // (3,2) is Study directly left of Dining Room table (3,3); (4,3) is Lounge directly below (3,3)
-    expect(isNextToFeature(case01, { row: 3, col: 2 }, 'table')).toBe(false);
-    expect(isNextToFeature(case01, { row: 4, col: 3 }, 'table')).toBe(false);
-    // Same-room orthogonal neighbors of table (3,3)/(3,4) in Dining Room
-    expect(isNextToFeature(case01, { row: 2, col: 4 }, 'table')).toBe(true);
-    expect(isNextToFeature(case01, { row: 4, col: 4 }, 'table')).toBe(true);
-    // Diagonal neighbor (2,5) in Dining Room does not count
-    expect(isNextToFeature(case01, { row: 2, col: 5 }, 'table')).toBe(false);
+    // (0,3) is Parlor directly right of Library bookcase (0,2)
+    expect(isNextToFeature(case01, { row: 0, col: 3 }, 'bookcase')).toBe(false);
+    // (0,1) is Library directly left of bookcase (0,2)
+    expect(isNextToFeature(case01, { row: 0, col: 1 }, 'bookcase')).toBe(true);
+    // (1,1) is Library diagonal from bookcase (0,2)
+    expect(isNextToFeature(case01, { row: 1, col: 1 }, 'bookcase')).toBe(false);
+
+    // (3,3) is Dining Room directly below Parlor piano (2,3)
+    expect(isNextToFeature(case01, { row: 3, col: 3 }, 'piano')).toBe(false);
+    expect(isNextToFeature(case01, { row: 1, col: 3 }, 'piano')).toBe(true);
 
     const ctx = buildClueContext(case01, case01.solution.placements);
-    // Across Library/Conservatory wall: (0,2) and (0,3)
+    // Across Library/Parlor wall: (0,2) and (0,3)
     expect(ctx.isAdjacent({ row: 0, col: 2 }, { row: 0, col: 3 })).toBe(false);
-    // Same room orthogonal: (0,1) and (0,2) in Library
-    expect(ctx.isAdjacent({ row: 0, col: 1 }, { row: 0, col: 2 })).toBe(true);
-    // Same room diagonal: (0,1) and (1,2) in Library
-    expect(ctx.isAdjacent({ row: 0, col: 1 }, { row: 1, col: 2 })).toBe(false);
+    // Same room orthogonal: (0,0) and (0,1) in Library
+    expect(ctx.isAdjacent({ row: 0, col: 0 }, { row: 0, col: 1 })).toBe(true);
+    // Same room diagonal: (0,0) and (1,1) in Library
+    expect(ctx.isAdjacent({ row: 0, col: 0 }, { row: 1, col: 1 })).toBe(false);
   });
 
   it('always includes the core murder mechanic in the victim description', () => {

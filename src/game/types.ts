@@ -13,7 +13,11 @@ export type TileFeature =
   | 'fireplace'
   | 'fountain'
   | 'desk'
-  | 'table';
+  | 'table'
+  | 'bookcase'
+  | 'piano'
+  | 'plant'
+  | 'candelabra';
 
 export interface RoomDef {
   id: RoomId;

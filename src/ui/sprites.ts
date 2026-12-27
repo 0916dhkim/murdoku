@@ -43,10 +43,15 @@ export const FEATURE_LABELS: Record<TileFeature, string> = {
   fountain: 'Fountain',
   desk: 'Desk',
   table: 'Dining Table',
+  bookcase: 'Bookcase',
+  piano: 'Piano',
+  plant: 'Potted Plant',
+  candelabra: 'Candelabra',
 };
 
 const FLOOR_BY_ROOM_ID: Record<string, SpriteRef> = {
   library: { sheet: 'indoors', col: 24, row: 1 },
+  parlor: { sheet: 'dungeon', col: 20, row: 11 },
   conservatory: { sheet: 'indoors', col: 24, row: 5 },
   study: { sheet: 'dungeon', col: 17, row: 15 },
   dining: { sheet: 'dungeon', col: 17, row: 11 },
@@ -55,11 +60,11 @@ const FLOOR_BY_ROOM_ID: Record<string, SpriteRef> = {
 
 const FLOOR_FALLBACKS: SpriteRef[] = [
   { sheet: 'indoors', col: 24, row: 1 },
+  { sheet: 'dungeon', col: 20, row: 11 },
   { sheet: 'indoors', col: 24, row: 5 },
   { sheet: 'dungeon', col: 17, row: 15 },
   { sheet: 'dungeon', col: 17, row: 11 },
   { sheet: 'dungeon', col: 17, row: 13 },
-  { sheet: 'dungeon', col: 20, row: 11 },
 ];
 
 export function getRoomFloorSprites(puzzle: PuzzleDef): Record<RoomId, SpriteRef> {
@@ -77,33 +82,48 @@ const FEATURE_SPRITES: Record<TileFeature, SpriteRef> = {
   table: { sheet: 'indoors', col: 0, row: 11 },
   fireplace: { sheet: 'dungeon', col: 13, row: 17 },
   fountain: { sheet: 'dungeon', col: 3, row: 15 },
+  bookcase: { sheet: 'indoors', col: 20, row: 17 },
+  piano: { sheet: 'indoors', col: 23, row: 8 },
+  plant: { sheet: 'indoors', col: 16, row: 0 },
+  candelabra: { sheet: 'indoors', col: 19, row: 0 },
 };
 
-const TABLE_LEFT_SPRITE: SpriteRef = { sheet: 'indoors', col: 3, row: 9 };
-const TABLE_RIGHT_SPRITE: SpriteRef = { sheet: 'indoors', col: 4, row: 9 };
+const CONNECTED_HORIZONTAL_SPRITES: Partial<
+  Record<TileFeature, { left: SpriteRef; right: SpriteRef }>
+> = {
+  table: {
+    left: { sheet: 'indoors', col: 3, row: 9 },
+    right: { sheet: 'indoors', col: 4, row: 9 },
+  },
+  piano: {
+    left: { sheet: 'indoors', col: 23, row: 8 },
+    right: { sheet: 'indoors', col: 24, row: 8 },
+  },
+};
 
 export function getTileFeatureSprite(puzzle: PuzzleDef, tile: TileDef): SpriteRef | null {
   if (!tile.feature) return null;
 
-  if (tile.feature === 'table') {
+  const pair = CONNECTED_HORIZONTAL_SPRITES[tile.feature];
+  if (pair) {
     const left = getTile(puzzle, tile.row, tile.col - 1);
     const right = getTile(puzzle, tile.row, tile.col + 1);
-    const hasRightTable = right?.feature === 'table' && right.roomId === tile.roomId;
-    const hasLeftTable = left?.feature === 'table' && left.roomId === tile.roomId;
+    const hasRight = right?.feature === tile.feature && right.roomId === tile.roomId;
+    const hasLeft = left?.feature === tile.feature && left.roomId === tile.roomId;
 
-    if (hasRightTable && !hasLeftTable) return TABLE_LEFT_SPRITE;
-    if (hasLeftTable && !hasRightTable) return TABLE_RIGHT_SPRITE;
+    if (hasRight && !hasLeft) return pair.left;
+    if (hasLeft && !hasRight) return pair.right;
   }
 
   return FEATURE_SPRITES[tile.feature];
 }
 
-export function isConnectedTableEdge(
+export function isConnectedFixtureEdge(
   puzzle: PuzzleDef,
   tile: TileDef,
   side: 'left' | 'right',
 ): boolean {
-  if (tile.feature !== 'table') return false;
+  if (!tile.feature || !(tile.feature in CONNECTED_HORIZONTAL_SPRITES)) return false;
   const neighbor = getTile(puzzle, tile.row, side === 'left' ? tile.col - 1 : tile.col + 1);
-  return Boolean(neighbor && neighbor.feature === 'table' && neighbor.roomId === tile.roomId);
+  return Boolean(neighbor && neighbor.feature === tile.feature && neighbor.roomId === tile.roomId);
 }
