@@ -47,31 +47,68 @@ export const FEATURE_LABELS: Record<TileFeature, string> = {
   piano: 'Piano',
   plant: 'Potted Plant',
   candelabra: 'Candelabra',
+  stove: 'Stove',
 };
 
-const FLOOR_BY_ROOM_ID: Record<string, SpriteRef> = {
-  library: { sheet: 'indoors', col: 24, row: 1 },
-  parlor: { sheet: 'dungeon', col: 20, row: 11 },
-  conservatory: { sheet: 'indoors', col: 24, row: 5 },
-  study: { sheet: 'dungeon', col: 17, row: 15 },
-  dining: { sheet: 'dungeon', col: 17, row: 11 },
-  lounge: { sheet: 'dungeon', col: 17, row: 13 },
-};
+const FLOOR_MAHOGANY: SpriteRef = { sheet: 'indoors', col: 24, row: 1 };
+const FLOOR_BEVEL_STONE: SpriteRef = { sheet: 'dungeon', col: 20, row: 11 };
+const FLOOR_EMERALD: SpriteRef = { sheet: 'indoors', col: 24, row: 5 };
+const FLOOR_CREAM: SpriteRef = { sheet: 'dungeon', col: 17, row: 15 };
+const FLOOR_GREY: SpriteRef = { sheet: 'dungeon', col: 17, row: 11 };
+const FLOOR_BROWN: SpriteRef = { sheet: 'dungeon', col: 17, row: 13 };
 
-const FLOOR_FALLBACKS: SpriteRef[] = [
-  { sheet: 'indoors', col: 24, row: 1 },
-  { sheet: 'dungeon', col: 20, row: 11 },
-  { sheet: 'indoors', col: 24, row: 5 },
-  { sheet: 'dungeon', col: 17, row: 15 },
-  { sheet: 'dungeon', col: 17, row: 11 },
-  { sheet: 'dungeon', col: 17, row: 13 },
+const FLOOR_PALETTE: SpriteRef[] = [
+  FLOOR_MAHOGANY,
+  FLOOR_BEVEL_STONE,
+  FLOOR_EMERALD,
+  FLOOR_CREAM,
+  FLOOR_GREY,
+  FLOOR_BROWN,
 ];
+
+const PREFERRED_FLOOR_BY_ROOM_ID: Record<string, SpriteRef> = {
+  library: FLOOR_MAHOGANY,
+  archive: FLOOR_MAHOGANY,
+  gallery: FLOOR_MAHOGANY,
+  hearth: FLOOR_MAHOGANY,
+  parlor: FLOOR_BEVEL_STONE,
+  ballroom: FLOOR_BEVEL_STONE,
+  music: FLOOR_BEVEL_STONE,
+  conservatory: FLOOR_EMERALD,
+  atrium: FLOOR_EMERALD,
+  study: FLOOR_CREAM,
+  dining: FLOOR_GREY,
+  banquet: FLOOR_GREY,
+  lounge: FLOOR_BROWN,
+  kitchen: FLOOR_BROWN,
+};
+
+function spriteKey(ref: SpriteRef): string {
+  return `${ref.sheet}:${ref.col},${ref.row}`;
+}
 
 export function getRoomFloorSprites(puzzle: PuzzleDef): Record<RoomId, SpriteRef> {
   const result: Record<RoomId, SpriteRef> = {};
-  puzzle.rooms.forEach((room, idx) => {
-    result[room.id] = FLOOR_BY_ROOM_ID[room.id] ?? FLOOR_FALLBACKS[idx % FLOOR_FALLBACKS.length];
-  });
+  const used = new Set<string>();
+
+  // First pass: assign unique preferred textures
+  for (const room of puzzle.rooms) {
+    const preferred = PREFERRED_FLOOR_BY_ROOM_ID[room.id];
+    if (preferred && !used.has(spriteKey(preferred))) {
+      result[room.id] = preferred;
+      used.add(spriteKey(preferred));
+    }
+  }
+
+  // Second pass: assign remaining unused textures so every room in a case looks distinct
+  for (const room of puzzle.rooms) {
+    if (result[room.id]) continue;
+    const available = FLOOR_PALETTE.find((ref) => !used.has(spriteKey(ref)));
+    const chosen = available ?? FLOOR_PALETTE[0];
+    result[room.id] = chosen;
+    used.add(spriteKey(chosen));
+  }
+
   return result;
 }
 
@@ -86,6 +123,7 @@ const FEATURE_SPRITES: Record<TileFeature, SpriteRef> = {
   piano: { sheet: 'indoors', col: 23, row: 8 },
   plant: { sheet: 'indoors', col: 16, row: 0 },
   candelabra: { sheet: 'indoors', col: 19, row: 0 },
+  stove: { sheet: 'indoors', col: 14, row: 14 },
 };
 
 const CONNECTED_HORIZONTAL_SPRITES: Partial<

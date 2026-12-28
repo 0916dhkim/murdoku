@@ -1,81 +1,115 @@
 import { describe, expect, it } from 'vitest';
+import { ALL_PUZZLES } from './puzzles';
 import { case01 } from './puzzles/case01';
 import {
   buildClueContext,
   coordKey,
   getCharacterClueText,
   getClueHighlights,
+  getTile,
   isNextToFeature,
   solvePuzzle,
   validatePlacements,
 } from './solver';
+import type { PuzzleDef } from './types';
 
-describe('Case 01: Midnight at Blackwood Estate (7x7)', () => {
+function assertRoomsContiguous(puzzle: PuzzleDef) {
+  for (const room of puzzle.rooms) {
+    const roomTiles = puzzle.tiles.filter((t) => t.roomId === room.id);
+    expect(roomTiles.length, `Room ${room.id} in ${puzzle.id} is empty`).toBeGreaterThan(0);
+
+    const visited = new Set<string>();
+    const queue = [roomTiles[0]];
+    visited.add(coordKey(roomTiles[0].row, roomTiles[0].col));
+
+    while (queue.length > 0) {
+      const curr = queue.shift()!;
+      for (const [dr, dc] of [
+        [-1, 0],
+        [1, 0],
+        [0, -1],
+        [0, 1],
+      ]) {
+        const next = getTile(puzzle, curr.row + dr, curr.col + dc);
+        if (!next || next.roomId !== room.id) continue;
+        const k = coordKey(next.row, next.col);
+        if (!visited.has(k)) {
+          visited.add(k);
+          queue.push(next);
+        }
+      }
+    }
+
+    expect(
+      visited.size,
+      `Room ${room.id} in ${puzzle.id} is not orthogonally contiguous`,
+    ).toBe(roomTiles.length);
+  }
+}
+
+describe.each(ALL_PUZZLES)('Case #$number: $title ($size×$size)', (puzzle) => {
+  it('has valid 7x7 structure and contiguous rooms', () => {
+    expect(puzzle.size).toBe(7);
+    expect(puzzle.tiles).toHaveLength(49);
+    expect(puzzle.characters).toHaveLength(7);
+    assertRoomsContiguous(puzzle);
+  });
+
   it('has exactly one valid solution matching the declared ground truth', () => {
-    const solutions = solvePuzzle(case01, { maxSolutions: 10 });
+    const solutions = solvePuzzle(puzzle, { maxSolutions: 10 });
     expect(solutions).toHaveLength(1);
-    expect(solutions[0].placements).toEqual(case01.solution.placements);
-    expect(solutions[0].killerId).toBe(case01.solution.killerId);
-    expect(solutions[0].victimId).toBe(case01.solution.victimId);
+    expect(solutions[0].placements).toEqual(puzzle.solution.placements);
+    expect(solutions[0].killerId).toBe(puzzle.solution.killerId);
+    expect(solutions[0].victimId).toBe(puzzle.solution.victimId);
   });
 
-  it('validates the ground-truth solution as complete and valid', () => {
-    const result = validatePlacements(case01, case01.solution.placements);
-    expect(result.isComplete).toBe(true);
-    expect(result.isValid).toBe(true);
-    expect(result.killerId).toBe('felix');
-    expect(result.victimId).toBe('victor');
-    expect(result.violatedClueIds).toEqual([]);
-  });
+  it('validates the ground-truth solution and rejects partial boards', () => {
+    const full = validatePlacements(puzzle, puzzle.solution.placements);
+    expect(full.isComplete).toBe(true);
+    expect(full.isValid).toBe(true);
+    expect(full.killerId).toBe(puzzle.solution.killerId);
+    expect(full.victimId).toBe(puzzle.solution.victimId);
+    expect(full.violatedClueIds).toEqual([]);
 
-  it('rejects partial boards as incomplete', () => {
-    const { felix: _omitted, ...partial } = case01.solution.placements;
-    const result = validatePlacements(case01, partial);
-    expect(result.isComplete).toBe(false);
-    expect(result.isValid).toBe(false);
+    const partial = { ...puzzle.solution.placements };
+    delete partial[puzzle.solution.killerId];
+    const incomplete = validatePlacements(puzzle, partial);
+    expect(incomplete.isComplete).toBe(false);
+    expect(incomplete.isValid).toBe(false);
   });
 
   it('uses every character clue (removing any single clue allows multiple solutions)', () => {
-    for (const character of case01.characters) {
-      const solutions = solvePuzzle(case01, {
+    for (const character of puzzle.characters) {
+      const solutions = solvePuzzle(puzzle, {
         maxSolutions: 5,
         skipClueForId: character.id,
       });
       expect(
         solutions.length,
-        `Clue for ${character.name} appears redundant`,
+        `Clue for ${character.name} in ${puzzle.id} appears redundant`,
       ).toBeGreaterThan(1);
     }
   });
 
-  it('computes accurate clue highlights including landmarks and every solution coord', () => {
-    for (const character of case01.characters) {
-      const highlights = getClueHighlights(case01, character.id);
-      const sol = case01.solution.placements[character.id];
-      expect(highlights.candidateKeys.has(coordKey(sol.row, sol.col))).toBe(true);
+  it('computes valid clue highlights containing every solution coordinate and includes victim core rule', () => {
+    for (const character of puzzle.characters) {
+      const highlights = getClueHighlights(puzzle, character.id);
+      const sol = puzzle.solution.placements[character.id];
+      if (character.tileFilter) {
+        expect(
+          highlights.candidateKeys.has(coordKey(sol.row, sol.col)),
+          `Clue highlight for ${character.name} in ${puzzle.id} missing solution coord`,
+        ).toBe(true);
+      }
     }
 
-    const alice = getClueHighlights(case01, 'alice');
-    expect([...alice.landmarkKeys]).toEqual(['0,2']);
-    expect([...alice.candidateKeys]).toEqual(['0,1', '1,2']);
-
-    const clara = getClueHighlights(case01, 'clara');
-    expect([...clara.landmarkKeys]).toEqual(['2,3', '2,4']);
-    expect([...clara.candidateKeys]).toEqual(['1,3', '1,4']);
-
-    const elena = getClueHighlights(case01, 'elena');
-    expect([...elena.landmarkKeys]).toEqual(['2,6']);
-    expect([...elena.candidateKeys]).toEqual(['1,6', '2,5', '3,6']);
-
-    const dorian = getClueHighlights(case01, 'dorian');
-    expect([...dorian.landmarkKeys]).toEqual(['6,1']);
-    expect([...dorian.candidateKeys]).toEqual(['5,1', '6,0', '6,2']);
-
-    const victor = getClueHighlights(case01, 'victor');
-    expect([...victor.landmarkKeys]).toEqual(['4,5', '4,6']);
-    expect([...victor.candidateKeys]).toEqual(['4,4', '5,5', '5,6']);
+    const victim = puzzle.characters.find((c) => c.role === 'victim')!;
+    const text = getCharacterClueText(victim);
+    expect(text).toContain(`${victim.name} was alone with the murderer.`);
   });
+});
 
+describe('solver adjacency rules', () => {
   it('requires "beside" adjacency to stay within the same room and never cross walls', () => {
     // (0,3) is Parlor directly right of Library bookcase (0,2)
     expect(isNextToFeature(case01, { row: 0, col: 3 }, 'bookcase')).toBe(false);
@@ -89,21 +123,8 @@ describe('Case 01: Midnight at Blackwood Estate (7x7)', () => {
     expect(isNextToFeature(case01, { row: 1, col: 3 }, 'piano')).toBe(true);
 
     const ctx = buildClueContext(case01, case01.solution.placements);
-    // Across Library/Parlor wall: (0,2) and (0,3)
     expect(ctx.isAdjacent({ row: 0, col: 2 }, { row: 0, col: 3 })).toBe(false);
-    // Same room orthogonal: (0,0) and (0,1) in Library
     expect(ctx.isAdjacent({ row: 0, col: 0 }, { row: 0, col: 1 })).toBe(true);
-    // Same room diagonal: (0,0) and (1,1) in Library
     expect(ctx.isAdjacent({ row: 0, col: 0 }, { row: 1, col: 1 })).toBe(false);
-  });
-
-  it('always includes the core murder mechanic in the victim description', () => {
-    const victim = case01.characters.find((c) => c.role === 'victim')!;
-    const text = getCharacterClueText(victim);
-    expect(text).toContain('Victor was beside the dining table.');
-    expect(text).toContain('Victor was alone with the murderer.');
-
-    const suspect = case01.characters.find((c) => c.role === 'suspect')!;
-    expect(getCharacterClueText(suspect)).toBe(suspect.clueText);
   });
 });

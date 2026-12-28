@@ -75,6 +75,7 @@ export const case01: PuzzleDef = {
   title: 'Midnight at Blackwood Estate',
   subtitle:
     'Seven guests were scattered across the estate when the lights went out. Place everyone to uncover who was alone with Victor.',
+  difficulty: 'Medium',
   size: 7,
   rooms,
   tiles,

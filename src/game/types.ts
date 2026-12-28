@@ -17,7 +17,10 @@ export type TileFeature =
   | 'bookcase'
   | 'piano'
   | 'plant'
-  | 'candelabra';
+  | 'candelabra'
+  | 'stove';
+
+export type Difficulty = 'Easy' | 'Medium' | 'Hard';
 
 export interface RoomDef {
   id: RoomId;
@@ -81,6 +84,7 @@ export interface PuzzleDef {
   number: number;
   title: string;
   subtitle: string;
+  difficulty: Difficulty;
   size: number;
   rooms: RoomDef[];
   tiles: TileDef[];

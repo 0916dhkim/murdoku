@@ -1,3 +1,4 @@
+import { Show } from 'solid-js';
 import type { CharacterDef, CharacterId, RoomDef } from '../game/types';
 
 interface SolvedBannerProps {
@@ -6,6 +7,8 @@ interface SolvedBannerProps {
   room: RoomDef;
   characterColors: Record<CharacterId, string>;
   onReset: () => void;
+  onNextCase?: () => void;
+  onAllCases: () => void;
 }
 
 export function SolvedBanner(props: SolvedBannerProps) {
@@ -37,9 +40,33 @@ export function SolvedBanner(props: SolvedBannerProps) {
             <div class="solved-name">{props.victim.name}</div>
           </div>
         </div>
-        <button type="button" class="action-btn solved-reset-btn" onClick={props.onReset}>
-          Play Again
-        </button>
+        <div class="solved-actions">
+          <button type="button" class="action-btn action-btn-muted" onClick={props.onReset}>
+            Play Again
+          </button>
+          <Show
+            when={props.onNextCase}
+            fallback={
+              <button
+                type="button"
+                class="action-btn action-btn-primary"
+                onClick={props.onAllCases}
+              >
+                All Cases
+              </button>
+            }
+          >
+            {(next) => (
+              <button
+                type="button"
+                class="action-btn action-btn-primary"
+                onClick={() => next()()}
+              >
+                Next Case →
+              </button>
+            )}
+          </Show>
+        </div>
       </div>
     </section>
   );
