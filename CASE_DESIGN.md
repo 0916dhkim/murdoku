@@ -1,6 +1,6 @@
 # Case Design Guidelines
 
-See [VOCABULARY.md](./VOCABULARY.md) for canonical terms (`case`, `board`, `square`, `room`, `wall`, `object`, `character`, `suspect`, `victim`, `murderer`, `clue`, `note`, `finalize`, `cross out`).
+See [GLOSSARY.md](./GLOSSARY.md) for canonical terms (`case`, `board`, `square`, `room`, `wall`, `object`, `character`, `suspect`, `victim`, `murderer`, `clue`, `note`, `finalize`, `cross out`).
 
 ## Core Rules
 

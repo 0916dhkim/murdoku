@@ -1,4 +1,4 @@
-# Vocabulary
+# Glossary
 
 Use these canonical terms consistently across documentation, game logic, UI copy, and CSS class names. Avoid synonyms (for example, do not mix `tile`/`cell`/`square` or `killer`/`murderer`).
 
