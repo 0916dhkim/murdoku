@@ -13,3 +13,16 @@ See [GLOSSARY.md](./GLOSSARY.md) for canonical terms.
 
 - **Broad initial board coverage:** Avoid leaving large swaths of squares obviously empty from the start. For example, it is weak design if a player can immediately note every suspect's candidates and most of the board remains blank.
 - **Deferred / relational clues:** To raise difficulty, include clues that cannot be immediately translated into notes on specific squares (for example, *"Charlie was 2 squares south of Alice"* paired with *"Alice was alone in her room"*). Because Alice's position is unknown up front, Charlie's cannot be mapped out right away either.
+
+## Applicable Techniques
+
+- Cross-hatching (Basic)
+- Naked Single (Basic)
+- Hidden Single (Basic)
+- Pointing Line / Claiming (Intermediate)
+- Naked Pairs / Triples (Intermediate)
+- Hidden Pairs / Triples (Intermediate)
+- Room-Line Reduction (Intermediate)
+- X-Wing / Swordfish (Advanced)
+- Room-Capacity & Pigeonhole Counting (Advanced)
+- Relational / Forcing Chains (Advanced)
