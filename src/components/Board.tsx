@@ -1,17 +1,17 @@
 import { For, Show, createSignal, onCleanup } from 'solid-js';
 import type {
   BoardState,
+  CaseDef,
   CharacterDef,
   CharacterId,
   ClueHighlights,
   Coord,
-  PuzzleDef,
   RoomDef,
   RoomId,
-  TileDef,
+  SquareDef,
 } from '../game/types';
-import { getCellState } from '../game/board';
-import { coordKey, getTile } from '../game/solver';
+import { getSquareState } from '../game/board';
+import { coordKey, getSquare } from '../game/solver';
 import type { ConflictSet } from '../game/solver';
 import {
   CLUE_HIGHLIGHT_COLOR,
@@ -22,21 +22,21 @@ import {
 } from '../ui/presentation';
 import type { ToolMode } from '../ui/presentation';
 import {
-  FEATURE_LABELS,
-  getTileFeatureSprite,
-  isConnectedFixtureEdge,
+  OBJECT_LABELS,
+  getSquareObjectSprite,
+  isConnectedObjectEdge,
 } from '../ui/sprites';
 import type { SpriteRef } from '../ui/sprites';
-import { TileSprite } from './TileSprite';
+import { PixelSprite } from './PixelSprite';
 
 export interface FinalizeRipple {
   id: number;
   origin: Coord;
-  eliminatedKeys: Set<string>;
+  crossedOutKeys: Set<string>;
 }
 
 interface BoardProps {
-  puzzle: PuzzleDef;
+  caseDef: CaseDef;
   board: BoardState;
   roomFloorSprites: Record<RoomId, SpriteRef>;
   roomLabelCoords: Record<RoomId, Coord>;
@@ -47,22 +47,22 @@ interface BoardProps {
   finalizeRipple: FinalizeRipple | null;
   toolMode: ToolMode;
   conflicts: ConflictSet;
-  solvedKillerId: CharacterId | null;
+  solvedMurdererId: CharacterId | null;
   solvedVictimId: CharacterId | null;
-  onCellTap: (row: number, col: number) => void;
-  onCellFinalize: (row: number, col: number) => void;
-  onCellDragPaint: (
+  onSquareTap: (row: number, col: number) => void;
+  onSquareFinalize: (row: number, col: number) => void;
+  onSquareDragPaint: (
     row: number,
     col: number,
-    action: 'eliminate-add' | 'eliminate-remove' | 'erase',
+    action: 'cross-out-add' | 'cross-out-remove' | 'erase',
     isFirstInStroke: boolean,
   ) => void;
-  onCellRightClick: (row: number, col: number) => void;
+  onSquareRightClick: (row: number, col: number) => void;
 }
 
 export function Board(props: BoardProps) {
   const [dragAction, setDragAction] = createSignal<
-    'eliminate-add' | 'eliminate-remove' | 'erase' | null
+    'cross-out-add' | 'cross-out-remove' | 'erase' | null
   >(null);
   const [holdingKey, setHoldingKey] = createSignal<string | null>(null);
 
@@ -97,7 +97,7 @@ export function Board(props: BoardProps) {
 
   const roomById = (): Record<string, RoomDef> => {
     const map: Record<string, RoomDef> = {};
-    for (const room of props.puzzle.rooms) {
+    for (const room of props.caseDef.rooms) {
       map[room.id] = room;
     }
     return map;
@@ -105,60 +105,60 @@ export function Board(props: BoardProps) {
 
   const charById = (): Record<string, CharacterDef> => {
     const map: Record<string, CharacterDef> = {};
-    for (const ch of props.puzzle.characters) {
+    for (const ch of props.caseDef.characters) {
       map[ch.id] = ch;
     }
     return map;
   };
 
-  const getWallClasses = (tile: TileDef): string => {
+  const getWallClasses = (square: SquareDef): string => {
     const classes: string[] = [];
-    const top = getTile(props.puzzle, tile.row - 1, tile.col);
-    const right = getTile(props.puzzle, tile.row, tile.col + 1);
-    const bottom = getTile(props.puzzle, tile.row + 1, tile.col);
-    const left = getTile(props.puzzle, tile.row, tile.col - 1);
+    const top = getSquare(props.caseDef, square.row - 1, square.col);
+    const right = getSquare(props.caseDef, square.row, square.col + 1);
+    const bottom = getSquare(props.caseDef, square.row + 1, square.col);
+    const left = getSquare(props.caseDef, square.row, square.col - 1);
 
-    if (!top || top.roomId !== tile.roomId) classes.push('wall-top');
-    if (!right || right.roomId !== tile.roomId) classes.push('wall-right');
-    if (!bottom || bottom.roomId !== tile.roomId) classes.push('wall-bottom');
-    if (!left || left.roomId !== tile.roomId) classes.push('wall-left');
+    if (!top || top.roomId !== square.roomId) classes.push('wall-top');
+    if (!right || right.roomId !== square.roomId) classes.push('wall-right');
+    if (!bottom || bottom.roomId !== square.roomId) classes.push('wall-bottom');
+    if (!left || left.roomId !== square.roomId) classes.push('wall-left');
 
-    if (isConnectedFixtureEdge(props.puzzle, tile, 'left')) classes.push('seam-left-none');
-    if (isConnectedFixtureEdge(props.puzzle, tile, 'right')) classes.push('seam-right-none');
+    if (isConnectedObjectEdge(props.caseDef, square, 'left')) classes.push('seam-left-none');
+    if (isConnectedObjectEdge(props.caseDef, square, 'right')) classes.push('seam-right-none');
 
     return classes.join(' ');
   };
 
-  const handlePointerDown = (e: PointerEvent, tile: TileDef) => {
-    if (e.button !== 0 || tile.blocked) return;
+  const handlePointerDown = (e: PointerEvent, square: SquareDef) => {
+    if (e.button !== 0 || square.blocked) return;
 
-    const current = getCellState(props.board, tile.row, tile.col);
+    const current = getSquareState(props.board, square.row, square.col);
 
-    if (props.toolMode === 'eliminate') {
-      const action = current.eliminated ? 'eliminate-remove' : 'eliminate-add';
+    if (props.toolMode === 'cross-out') {
+      const action = current.crossedOut ? 'cross-out-remove' : 'cross-out-add';
       setDragAction(action);
-      props.onCellDragPaint(tile.row, tile.col, action, true);
+      props.onSquareDragPaint(square.row, square.col, action, true);
       return;
     }
 
     if (props.toolMode === 'erase') {
       setDragAction('erase');
-      props.onCellDragPaint(tile.row, tile.col, 'erase', true);
+      props.onSquareDragPaint(square.row, square.col, 'erase', true);
       return;
     }
 
-    // Add tool cannot interact with an X (eliminated) cell or when no guest is selected
-    if (current.eliminated || props.selectedCharId == null) return;
+    // Add tool cannot interact with a crossed-out (×) square or when no character is selected
+    if (current.crossedOut || props.selectedCharId == null) return;
 
-    // Add mode: short tap = note (or un-finalize same guest); long press = finalize
+    // Add mode: short tap = note (or un-finalize same character); long press = finalize
     cancelHold();
-    const key = coordKey(tile.row, tile.col);
-    const alreadySameGuest = current.placed === props.selectedCharId;
+    const key = coordKey(square.row, square.col);
+    const alreadySameCharacter = current.finalized === props.selectedCharId;
 
-    holdTarget = { row: tile.row, col: tile.col, key };
+    holdTarget = { row: square.row, col: square.col, key };
     holdCompleted = false;
 
-    if (!alreadySameGuest) {
+    if (!alreadySameCharacter) {
       holdVisualTimer = window.setTimeout(() => {
         holdVisualTimer = null;
         if (holdTarget?.key === key && !holdCompleted) {
@@ -170,134 +170,134 @@ export function Board(props: BoardProps) {
         holdTimer = null;
         holdCompleted = true;
         setHoldingKey(null);
-        props.onCellFinalize(tile.row, tile.col);
+        props.onSquareFinalize(square.row, square.col);
       }, HOLD_TO_FINALIZE_MS);
     }
   };
 
-  const handlePointerUp = (e: PointerEvent, tile: TileDef) => {
-    if (e.button !== 0 || tile.blocked) return;
+  const handlePointerUp = (e: PointerEvent, square: SquareDef) => {
+    if (e.button !== 0 || square.blocked) return;
     if (props.toolMode !== 'add') return;
 
-    const key = coordKey(tile.row, tile.col);
+    const key = coordKey(square.row, square.col);
     const shouldTap = holdTarget?.key === key && !holdCompleted;
     cancelHold();
 
     if (shouldTap) {
-      props.onCellTap(tile.row, tile.col);
+      props.onSquareTap(square.row, square.col);
     }
   };
 
-  const handlePointerLeave = (tile: TileDef) => {
-    const key = coordKey(tile.row, tile.col);
+  const handlePointerLeave = (square: SquareDef) => {
+    const key = coordKey(square.row, square.col);
     if (holdTarget?.key === key) {
       cancelHold();
     }
   };
 
-  const handlePointerEnter = (tile: TileDef) => {
+  const handlePointerEnter = (square: SquareDef) => {
     const action = dragAction();
-    if (!action || tile.blocked) return;
-    props.onCellDragPaint(tile.row, tile.col, action, false);
+    if (!action || square.blocked) return;
+    props.onSquareDragPaint(square.row, square.col, action, false);
   };
 
-  const handleKeyDown = (e: KeyboardEvent, tile: TileDef) => {
-    if (tile.blocked) return;
+  const handleKeyDown = (e: KeyboardEvent, square: SquareDef) => {
+    if (square.blocked) return;
     if (e.key !== 'Enter' && e.key !== ' ') return;
     e.preventDefault();
 
-    const current = getCellState(props.board, tile.row, tile.col);
+    const current = getSquareState(props.board, square.row, square.col);
 
-    if (props.toolMode === 'eliminate') {
-      props.onCellDragPaint(
-        tile.row,
-        tile.col,
-        current.eliminated ? 'eliminate-remove' : 'eliminate-add',
+    if (props.toolMode === 'cross-out') {
+      props.onSquareDragPaint(
+        square.row,
+        square.col,
+        current.crossedOut ? 'cross-out-remove' : 'cross-out-add',
         true,
       );
       return;
     }
     if (props.toolMode === 'erase') {
-      props.onCellDragPaint(tile.row, tile.col, 'erase', true);
+      props.onSquareDragPaint(square.row, square.col, 'erase', true);
       return;
     }
-    if (current.eliminated || props.selectedCharId == null) return;
+    if (current.crossedOut || props.selectedCharId == null) return;
 
     if (e.shiftKey) {
-      props.onCellFinalize(tile.row, tile.col);
+      props.onSquareFinalize(square.row, square.col);
     } else {
-      props.onCellTap(tile.row, tile.col);
+      props.onSquareTap(square.row, square.col);
     }
   };
 
-  const handleContextMenu = (e: MouseEvent, tile: TileDef) => {
+  const handleContextMenu = (e: MouseEvent, square: SquareDef) => {
     e.preventDefault();
-    if (tile.blocked) return;
+    if (square.blocked) return;
     cancelHold();
-    props.onCellRightClick(tile.row, tile.col);
+    props.onSquareRightClick(square.row, square.col);
   };
 
   return (
     <div class="board-frame">
       <div
-        class="board-grid"
+        class="board-squares"
         style={{
-          '--grid-size': props.puzzle.size,
+          '--board-size': props.caseDef.size,
           '--highlight-color': CLUE_HIGHLIGHT_COLOR,
           '--hold-duration': `${HOLD_RING_FILL_MS}ms`,
         }}
         role="grid"
-        aria-label={`${props.puzzle.title} crime scene grid`}
+        aria-label={`${props.caseDef.title} board`}
       >
-        <For each={props.puzzle.tiles}>
-          {(tile) => {
-            const key = coordKey(tile.row, tile.col);
-            const room = () => roomById()[tile.roomId];
-            const floorSprite = () => props.roomFloorSprites[tile.roomId];
-            const featureSprite = () => getTileFeatureSprite(props.puzzle, tile);
-            const isLabelCell = () => {
-              const anchor = props.roomLabelCoords[tile.roomId];
-              return Boolean(anchor && anchor.row === tile.row && anchor.col === tile.col);
+        <For each={props.caseDef.squares}>
+          {(square) => {
+            const key = coordKey(square.row, square.col);
+            const room = () => roomById()[square.roomId];
+            const floorSprite = () => props.roomFloorSprites[square.roomId];
+            const objectSprite = () => getSquareObjectSprite(props.caseDef, square);
+            const isLabelSquare = () => {
+              const anchor = props.roomLabelCoords[square.roomId];
+              return Boolean(anchor && anchor.row === square.row && anchor.col === square.col);
             };
-            const cellState = () => getCellState(props.board, tile.row, tile.col);
-            const placedChar = () => {
-              const id = cellState().placed;
+            const squareState = () => getSquareState(props.board, square.row, square.col);
+            const finalizedChar = () => {
+              const id = squareState().finalized;
               return id ? charById()[id] : undefined;
             };
-            const isEliminated = () =>
-              !tile.blocked && cellState().eliminated && !placedChar();
-            const isAddLocked = () => props.toolMode === 'add' && isEliminated();
+            const isCrossedOut = () =>
+              !square.blocked && squareState().crossedOut && !finalizedChar();
+            const isAddLocked = () => props.toolMode === 'add' && isCrossedOut();
             const inConflictLine = () =>
-              props.conflicts.rows.has(tile.row) || props.conflicts.cols.has(tile.col);
-            const hasConflict = () => Boolean(placedChar()) && inConflictLine();
-            const isSolvedKiller = () =>
-              props.solvedKillerId != null && cellState().placed === props.solvedKillerId;
+              props.conflicts.rows.has(square.row) || props.conflicts.cols.has(square.col);
+            const hasConflict = () => Boolean(finalizedChar()) && inConflictLine();
+            const isSolvedMurderer = () =>
+              props.solvedMurdererId != null && squareState().finalized === props.solvedMurdererId;
             const isSolvedVictim = () =>
-              props.solvedVictimId != null && cellState().placed === props.solvedVictimId;
-            const isClueRoom = () => Boolean(props.clueHighlights?.roomIds.has(tile.roomId));
+              props.solvedVictimId != null && squareState().finalized === props.solvedVictimId;
+            const isClueRoom = () => Boolean(props.clueHighlights?.roomIds.has(square.roomId));
             const isClueCandidate = () => Boolean(props.clueHighlights?.candidateKeys.has(key));
             const isClueLandmark = () => Boolean(props.clueHighlights?.landmarkKeys.has(key));
             const isHighlightedToken = () =>
               props.activeHighlightCharId != null &&
-              cellState().placed === props.activeHighlightCharId;
+              squareState().finalized === props.activeHighlightCharId;
             const isHolding = () => holdingKey() === key;
 
-            const isRippleEliminating = () =>
-              Boolean(props.finalizeRipple?.eliminatedKeys.has(key));
+            const isRippleCrossingOut = () =>
+              Boolean(props.finalizeRipple?.crossedOutKeys.has(key));
             const rippleDelay = () => {
               const ripple = props.finalizeRipple;
-              if (!ripple || !ripple.eliminatedKeys.has(key)) return undefined;
+              if (!ripple || !ripple.crossedOutKeys.has(key)) return undefined;
               const distance =
-                Math.abs(tile.row - ripple.origin.row) +
-                Math.abs(tile.col - ripple.origin.col);
+                Math.abs(square.row - ripple.origin.row) +
+                Math.abs(square.col - ripple.origin.col);
               return `${distance * FINALIZE_RIPPLE_STEP_MS}ms`;
             };
             const isJustFinalized = () => {
               const ripple = props.finalizeRipple;
               return Boolean(
                 ripple &&
-                  ripple.origin.row === tile.row &&
-                  ripple.origin.col === tile.col,
+                  ripple.origin.row === square.row &&
+                  ripple.origin.col === square.col,
               );
             };
 
@@ -305,15 +305,15 @@ export function Board(props: BoardProps) {
               <button
                 type="button"
                 role="gridcell"
-                class={`tile ${getWallClasses(tile)}`}
+                class={`square ${getWallClasses(square)}`}
                 classList={{
-                  'is-blocked': Boolean(tile.blocked),
-                  'is-eliminated': isEliminated(),
+                  'is-blocked': Boolean(square.blocked),
+                  'is-crossed-out': isCrossedOut(),
                   'is-add-locked': isAddLocked(),
-                  'is-ripple-eliminating': isRippleEliminating(),
-                  'is-conflict-line': !tile.blocked && inConflictLine(),
+                  'is-ripple-crossing-out': isRippleCrossingOut(),
+                  'is-conflict-line': !square.blocked && inConflictLine(),
                   'is-conflict': hasConflict(),
-                  'is-solved-killer': isSolvedKiller(),
+                  'is-solved-murderer': isSolvedMurderer(),
                   'is-solved-victim': isSolvedVictim(),
                   'is-clue-room': isClueRoom(),
                   'is-clue-candidate': isClueCandidate(),
@@ -322,51 +322,51 @@ export function Board(props: BoardProps) {
                 style={{
                   ...(rippleDelay() ? { '--ripple-delay': rippleDelay() } : {}),
                 }}
-                disabled={tile.blocked}
-                aria-label={`${room().name}, row ${tile.row + 1} column ${tile.col + 1}${
-                  tile.feature ? `, ${FEATURE_LABELS[tile.feature]}` : ''
-                }${tile.blocked ? ', blocked' : ''}${
-                  placedChar() ? `, ${placedChar()!.name}` : ''
+                disabled={square.blocked}
+                aria-label={`${room().name}, row ${square.row + 1} column ${square.col + 1}${
+                  square.object ? `, ${OBJECT_LABELS[square.object]}` : ''
+                }${square.blocked ? ', blocked' : ''}${
+                  finalizedChar() ? `, ${finalizedChar()!.name}` : ''
                 }`}
-                onPointerDown={(e) => handlePointerDown(e, tile)}
-                onPointerUp={(e) => handlePointerUp(e, tile)}
-                onPointerLeave={() => handlePointerLeave(tile)}
+                onPointerDown={(e) => handlePointerDown(e, square)}
+                onPointerUp={(e) => handlePointerUp(e, square)}
+                onPointerLeave={() => handlePointerLeave(square)}
                 onPointerCancel={() => cancelHold()}
-                onPointerEnter={() => handlePointerEnter(tile)}
-                onKeyDown={(e) => handleKeyDown(e, tile)}
-                onContextMenu={(e) => handleContextMenu(e, tile)}
+                onPointerEnter={() => handlePointerEnter(square)}
+                onKeyDown={(e) => handleKeyDown(e, square)}
+                onContextMenu={(e) => handleContextMenu(e, square)}
               >
-                <div class="tile-floor-layer" aria-hidden="true">
-                  <TileSprite sprite={floorSprite()} class="tile-floor-texture" />
+                <div class="square-floor-layer" aria-hidden="true">
+                  <PixelSprite sprite={floorSprite()} class="square-floor-texture" />
                 </div>
 
-                <Show when={isLabelCell()}>
-                  <span class="tile-room-label">{room().name}</span>
+                <Show when={isLabelSquare()}>
+                  <span class="square-room-label">{room().name}</span>
                 </Show>
 
-                <Show when={tile.blocked && featureSprite()}>
+                <Show when={square.blocked && objectSprite()}>
                   {(sprite) => (
                     <div
-                      class={`tile-fixture tile-fixture-${tile.feature}`}
-                      title={FEATURE_LABELS[tile.feature!]}
+                      class={`square-blocked-object square-blocked-object-${square.object}`}
+                      title={OBJECT_LABELS[square.object!]}
                     >
-                      <TileSprite sprite={sprite()} class="tile-fixture-sprite" />
+                      <PixelSprite sprite={sprite()} class="square-object-sprite" />
                     </div>
                   )}
                 </Show>
 
-                <Show when={!tile.blocked && featureSprite()}>
+                <Show when={!square.blocked && objectSprite()}>
                   {(sprite) => (
                     <div
-                      class={`tile-floor-feature tile-floor-feature-${tile.feature}`}
-                      title={FEATURE_LABELS[tile.feature!]}
+                      class={`square-standable-object square-standable-object-${square.object}`}
+                      title={OBJECT_LABELS[square.object!]}
                     >
-                      <TileSprite sprite={sprite()} class="tile-feature-sprite" />
+                      <PixelSprite sprite={sprite()} class="square-object-sprite" />
                     </div>
                   )}
                 </Show>
 
-                <Show when={!tile.blocked && placedChar()}>
+                <Show when={!square.blocked && finalizedChar()}>
                   {(ch) => (
                     <div
                       class="token"
@@ -387,8 +387,8 @@ export function Board(props: BoardProps) {
                           {ch().initial}
                         </text>
                       </svg>
-                      <Show when={isSolvedKiller()}>
-                        <span class="token-badge token-badge-killer">Killer</span>
+                      <Show when={isSolvedMurderer()}>
+                        <span class="token-badge token-badge-murderer">Murderer</span>
                       </Show>
                       <Show when={isSolvedVictim()}>
                         <span class="token-badge token-badge-victim">Victim</span>
@@ -397,19 +397,19 @@ export function Board(props: BoardProps) {
                   )}
                 </Show>
 
-                <Show when={isEliminated()}>
+                <Show when={isCrossedOut()}>
                   <svg
-                    class="tile-x-mark"
-                    classList={{ 'is-animated': isRippleEliminating() }}
+                    class="square-x-mark"
+                    classList={{ 'is-animated': isRippleCrossingOut() }}
                     viewBox="0 0 100 100"
                     preserveAspectRatio="none"
                     aria-hidden="true"
                   >
-                    <g class="tile-x-halo">
+                    <g class="square-x-halo">
                       <line x1="6" y1="6" x2="94" y2="94" />
                       <line x1="94" y1="6" x2="6" y2="94" />
                     </g>
-                    <g class="tile-x-stroke">
+                    <g class="square-x-stroke">
                       <line x1="6" y1="6" x2="94" y2="94" />
                       <line x1="94" y1="6" x2="6" y2="94" />
                     </g>
@@ -418,24 +418,24 @@ export function Board(props: BoardProps) {
 
                 <Show
                   when={
-                    !tile.blocked &&
-                    !placedChar() &&
-                    !cellState().eliminated &&
-                    cellState().notes.length > 0
+                    !square.blocked &&
+                    !finalizedChar() &&
+                    !squareState().crossedOut &&
+                    squareState().notes.length > 0
                   }
                 >
-                  <div class="tile-notes">
-                    <For each={props.puzzle.characters}>
+                  <div class="square-notes">
+                    <For each={props.caseDef.characters}>
                       {(ch) => (
                         <span
-                          class="tile-note-item"
+                          class="square-note-item"
                           classList={{
-                            'is-visible': cellState().notes.includes(ch.id),
+                            'is-visible': squareState().notes.includes(ch.id),
                             'is-note-highlighted':
-                              props.solvedKillerId == null &&
+                              props.solvedMurdererId == null &&
                               props.selectedCharId != null &&
                               ch.id === props.selectedCharId &&
-                              cellState().notes.includes(ch.id),
+                              squareState().notes.includes(ch.id),
                           }}
                           style={{ '--char-color': props.characterColors[ch.id] }}
                         >

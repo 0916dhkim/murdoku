@@ -1,5 +1,5 @@
-import type { PuzzleDef, RoomDef, RoomId, TileDef, TileFeature } from '../types';
-import { isNextToFeature } from '../solver';
+import type { CaseDef, ObjectType, RoomDef, RoomId, SquareDef } from '../types';
+import { isNextToObject } from '../solver';
 
 const rooms: RoomDef[] = [
   { id: 'archive', name: 'Archive' },
@@ -20,63 +20,63 @@ const roomLayout: RoomId[][] = [
   ['parlor', 'parlor', 'parlor', 'parlor', 'kitchen', 'kitchen', 'kitchen'],
 ];
 
-const featureMap: Record<string, { feature: TileFeature; blocked?: boolean }> = {
+const objectMap: Record<string, { object: ObjectType; blocked?: boolean }> = {
   // Archive
-  '0,3': { feature: 'chair' },
-  '1,0': { feature: 'rug' },
-  '1,2': { feature: 'bookcase', blocked: true },
+  '0,3': { object: 'chair' },
+  '1,0': { object: 'rug' },
+  '1,2': { object: 'bookcase', blocked: true },
   // Atrium
-  '0,5': { feature: 'plant', blocked: true },
-  '1,5': { feature: 'fountain', blocked: true },
-  '2,4': { feature: 'rug' },
-  '2,6': { feature: 'chair' },
+  '0,5': { object: 'plant', blocked: true },
+  '1,5': { object: 'fountain', blocked: true },
+  '2,4': { object: 'rug' },
+  '2,6': { object: 'chair' },
   // Study
-  '2,0': { feature: 'desk', blocked: true },
-  '4,0': { feature: 'rug' },
+  '2,0': { object: 'desk', blocked: true },
+  '4,0': { object: 'rug' },
   // Dining Room
-  '2,2': { feature: 'rug' },
-  '3,3': { feature: 'table', blocked: true },
-  '3,4': { feature: 'table', blocked: true },
-  '4,2': { feature: 'chair' },
+  '2,2': { object: 'rug' },
+  '3,3': { object: 'table', blocked: true },
+  '3,4': { object: 'table', blocked: true },
+  '4,2': { object: 'chair' },
   // Kitchen
-  '3,6': { feature: 'stove', blocked: true },
-  '4,5': { feature: 'chair' },
-  '5,5': { feature: 'chair' },
-  '6,4': { feature: 'rug' },
-  '6,5': { feature: 'chair' },
+  '3,6': { object: 'stove', blocked: true },
+  '4,5': { object: 'chair' },
+  '5,5': { object: 'chair' },
+  '6,4': { object: 'rug' },
+  '6,5': { object: 'chair' },
   // Parlor
-  '5,0': { feature: 'candelabra', blocked: true },
-  '5,2': { feature: 'piano', blocked: true },
-  '5,3': { feature: 'piano', blocked: true },
-  '6,0': { feature: 'rug' },
-  '6,1': { feature: 'rug' },
-  '6,3': { feature: 'rug' },
+  '5,0': { object: 'candelabra', blocked: true },
+  '5,2': { object: 'piano', blocked: true },
+  '5,3': { object: 'piano', blocked: true },
+  '6,0': { object: 'rug' },
+  '6,1': { object: 'rug' },
+  '6,3': { object: 'rug' },
 };
 
-const tiles: TileDef[] = [];
+const squares: SquareDef[] = [];
 for (let row = 0; row < 7; row++) {
   for (let col = 0; col < 7; col++) {
-    const meta = featureMap[`${row},${col}`];
-    tiles.push({
+    const meta = objectMap[`${row},${col}`];
+    squares.push({
       row,
       col,
       roomId: roomLayout[row][col],
-      feature: meta?.feature,
+      object: meta?.object,
       blocked: meta?.blocked ?? false,
     });
   }
 }
 
-export const case03: PuzzleDef = {
+export const case03: CaseDef = {
   id: 'case-03',
   number: 3,
   title: 'Death in the Archive',
   subtitle:
-    'A rare manuscript vanished the night Vincent died. Follow the scholar’s trail across six rooms to unmask the killer.',
+    'A rare manuscript vanished the night Vincent died. Follow the trail across six rooms to unmask the murderer.',
   difficulty: 'Hard',
   size: 7,
   rooms,
-  tiles,
+  squares,
   characters: [
     {
       id: 'agnes',
@@ -85,9 +85,9 @@ export const case03: PuzzleDef = {
       gender: 'female',
       role: 'suspect',
       clueText: 'Agnes was beside the bookcase.',
-      landmarkFeatures: ['bookcase'],
-      tileFilter: (tile, puzzle) => isNextToFeature(puzzle, tile, 'bookcase'),
-      check: (ctx) => ctx.isNextToFeature(ctx.placements.agnes, 'bookcase'),
+      landmarkObjects: ['bookcase'],
+      squareFilter: (square, caseDef) => isNextToObject(caseDef, square, 'bookcase'),
+      check: (ctx) => ctx.isNextToObject(ctx.finalized.agnes, 'bookcase'),
     },
     {
       id: 'bernard',
@@ -96,9 +96,9 @@ export const case03: PuzzleDef = {
       gender: 'male',
       role: 'suspect',
       clueText: 'Bernard was beside the fountain.',
-      landmarkFeatures: ['fountain'],
-      tileFilter: (tile, puzzle) => isNextToFeature(puzzle, tile, 'fountain'),
-      check: (ctx) => ctx.isNextToFeature(ctx.placements.bernard, 'fountain'),
+      landmarkObjects: ['fountain'],
+      squareFilter: (square, caseDef) => isNextToObject(caseDef, square, 'fountain'),
+      check: (ctx) => ctx.isNextToObject(ctx.finalized.bernard, 'fountain'),
     },
     {
       id: 'daphne',
@@ -107,12 +107,12 @@ export const case03: PuzzleDef = {
       gender: 'female',
       role: 'suspect',
       clueText: 'Daphne was alone in her room, beside the dining table.',
-      landmarkFeatures: ['table'],
-      tileFilter: (tile, puzzle) => isNextToFeature(puzzle, tile, 'table'),
+      landmarkObjects: ['table'],
+      squareFilter: (square, caseDef) => isNextToObject(caseDef, square, 'table'),
       check: (ctx) => {
-        const coord = ctx.placements.daphne;
+        const coord = ctx.finalized.daphne;
         return (
-          ctx.isNextToFeature(coord, 'table') &&
+          ctx.isNextToObject(coord, 'table') &&
           ctx.charactersInRoom(ctx.roomOf(coord)).length === 1
         );
       },
@@ -124,9 +124,9 @@ export const case03: PuzzleDef = {
       gender: 'male',
       role: 'suspect',
       clueText: 'Hugo was beside the desk.',
-      landmarkFeatures: ['desk'],
-      tileFilter: (tile, puzzle) => isNextToFeature(puzzle, tile, 'desk'),
-      check: (ctx) => ctx.isNextToFeature(ctx.placements.hugo, 'desk'),
+      landmarkObjects: ['desk'],
+      squareFilter: (square, caseDef) => isNextToObject(caseDef, square, 'desk'),
+      check: (ctx) => ctx.isNextToObject(ctx.finalized.hugo, 'desk'),
     },
     {
       id: 'iris',
@@ -136,10 +136,10 @@ export const case03: PuzzleDef = {
       role: 'suspect',
       clueText: 'Iris was on a rug in the Parlor.',
       referencedRooms: ['parlor'],
-      tileFilter: (tile) => tile.roomId === 'parlor' && tile.feature === 'rug',
+      squareFilter: (square) => square.roomId === 'parlor' && square.object === 'rug',
       check: (ctx) => {
-        const tile = ctx.tileAt(ctx.placements.iris);
-        return tile.roomId === 'parlor' && tile.feature === 'rug';
+        const square = ctx.squareAt(ctx.finalized.iris);
+        return square.roomId === 'parlor' && square.object === 'rug';
       },
     },
     {
@@ -149,13 +149,13 @@ export const case03: PuzzleDef = {
       gender: 'male',
       role: 'suspect',
       clueText: 'Lucas was on a chair in the same room as another man.',
-      tileFilter: (tile) => tile.feature === 'chair',
+      squareFilter: (square) => square.object === 'chair',
       check: (ctx) => {
-        const tile = ctx.tileAt(ctx.placements.lucas);
-        if (tile.feature !== 'chair') return false;
-        return ctx.charactersInRoom(tile.roomId).some((id) => {
+        const square = ctx.squareAt(ctx.finalized.lucas);
+        if (square.object !== 'chair') return false;
+        return ctx.charactersInRoom(square.roomId).some((id) => {
           if (id === 'lucas') return false;
-          const ch = ctx.puzzle.characters.find((c) => c.id === id);
+          const ch = ctx.caseDef.characters.find((c) => c.id === id);
           return ch?.gender === 'male';
         });
       },
@@ -167,13 +167,13 @@ export const case03: PuzzleDef = {
       gender: 'male',
       role: 'victim',
       clueText: 'Vincent was beside the stove.',
-      landmarkFeatures: ['stove'],
-      tileFilter: (tile, puzzle) => isNextToFeature(puzzle, tile, 'stove'),
-      check: (ctx) => ctx.isNextToFeature(ctx.placements.vincent, 'stove'),
+      landmarkObjects: ['stove'],
+      squareFilter: (square, caseDef) => isNextToObject(caseDef, square, 'stove'),
+      check: (ctx) => ctx.isNextToObject(ctx.finalized.vincent, 'stove'),
     },
   ],
   solution: {
-    placements: {
+    finalized: {
       agnes: { row: 0, col: 2 },
       bernard: { row: 1, col: 4 },
       daphne: { row: 2, col: 3 },
@@ -182,7 +182,7 @@ export const case03: PuzzleDef = {
       lucas: { row: 5, col: 5 },
       vincent: { row: 4, col: 6 },
     },
-    killerId: 'lucas',
+    murdererId: 'lucas',
     victimId: 'vincent',
   },
 };

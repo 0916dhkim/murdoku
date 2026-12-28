@@ -7,7 +7,7 @@ export type RoomId = string;
 export type CharacterId = string;
 export type Gender = 'male' | 'female';
 
-export type TileFeature =
+export type ObjectType =
   | 'rug'
   | 'chair'
   | 'fireplace'
@@ -27,23 +27,23 @@ export interface RoomDef {
   name: string;
 }
 
-export interface TileDef {
+export interface SquareDef {
   row: number;
   col: number;
   roomId: RoomId;
-  feature?: TileFeature;
+  object?: ObjectType;
   blocked?: boolean;
 }
 
-export type PlacementMap = Record<CharacterId, Coord>;
+export type FinalizedMap = Record<CharacterId, Coord>;
 
 export interface ClueContext {
-  puzzle: PuzzleDef;
-  placements: PlacementMap;
-  tileAt: (coord: Coord) => TileDef;
+  caseDef: CaseDef;
+  finalized: FinalizedMap;
+  squareAt: (coord: Coord) => SquareDef;
   roomOf: (coord: Coord) => RoomId;
-  isAdjacent: (a: Coord, b: Coord) => boolean;
-  isNextToFeature: (coord: Coord, feature: TileFeature) => boolean;
+  isBeside: (a: Coord, b: Coord) => boolean;
+  isNextToObject: (coord: Coord, object: ObjectType) => boolean;
   charactersInRoom: (roomId: RoomId) => CharacterId[];
 }
 
@@ -59,16 +59,16 @@ export interface CharacterDef {
    */
   referencedRooms?: RoomId[];
   /**
-   * Optional tile features (typically blocked landmarks) explicitly referenced by the clue.
+   * Optional objects (typically blocked landmarks) explicitly referenced by the clue.
    */
-  landmarkFeatures?: TileFeature[];
+  landmarkObjects?: ObjectType[];
   /**
-   * Optional single-character tile filter (unary constraint) for fast pruning.
+   * Optional single-character square filter (unary constraint) for fast pruning.
    * Must be consistent with `check`.
    */
-  tileFilter?: (tile: TileDef, puzzle: PuzzleDef) => boolean;
+  squareFilter?: (square: SquareDef, caseDef: CaseDef) => boolean;
   /**
-   * Full clue predicate evaluated against a complete board placement.
+   * Full clue predicate evaluated against a complete board assignment.
    */
   check: (ctx: ClueContext) => boolean;
 }
@@ -79,7 +79,7 @@ export interface ClueHighlights {
   roomIds: Set<RoomId>;
 }
 
-export interface PuzzleDef {
+export interface CaseDef {
   id: string;
   number: number;
   title: string;
@@ -87,28 +87,28 @@ export interface PuzzleDef {
   difficulty: Difficulty;
   size: number;
   rooms: RoomDef[];
-  tiles: TileDef[];
+  squares: SquareDef[];
   characters: CharacterDef[];
   /**
    * Verified ground-truth solution. Checked by unit tests against the solver.
    */
   solution: {
-    placements: PlacementMap;
-    killerId: CharacterId;
+    finalized: FinalizedMap;
+    murdererId: CharacterId;
     victimId: CharacterId;
   };
 }
 
-export interface CellState {
-  placed: CharacterId | null;
-  eliminated: boolean;
+export interface SquareState {
+  finalized: CharacterId | null;
+  crossedOut: boolean;
   notes: CharacterId[];
 }
 
-export type BoardState = Record<string, CellState>;
+export type BoardState = Record<string, SquareState>;
 
 export interface SolvedOutcome {
-  killer: CharacterDef;
+  murderer: CharacterDef;
   victim: CharacterDef;
   room: RoomDef;
 }

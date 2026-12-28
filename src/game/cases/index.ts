@@ -1,0 +1,11 @@
+import type { CaseDef } from '../types';
+import { case01 } from './case01';
+import { case02 } from './case02';
+import { case03 } from './case03';
+import { case04 } from './case04';
+
+export const ALL_CASES: CaseDef[] = [case01, case02, case03, case04];
+
+export function getCaseById(id: string): CaseDef | undefined {
+  return ALL_CASES.find((caseDef) => caseDef.id === id);
+}

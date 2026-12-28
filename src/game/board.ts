@@ -1,23 +1,23 @@
 import type {
   BoardState,
-  CellState,
+  CaseDef,
   CharacterId,
   Coord,
-  PuzzleDef,
   SolvedOutcome,
+  SquareState,
 } from './types';
-import { coordKey, getTile, validatePlacements } from './solver';
+import { coordKey, getSquare, validateFinalized } from './solver';
 
 export interface BoardTransition {
   board: BoardState;
   changed: boolean;
-  autoEliminatedKeys?: string[];
+  autoCrossedOutKeys?: string[];
 }
 
 export type SubmissionResult =
   | {
       status: 'incomplete';
-      placedCount: number;
+      finalizedCount: number;
       totalCount: number;
     }
   | {
@@ -31,8 +31,8 @@ export type SubmissionResult =
       totalCount: number;
     };
 
-export function createEmptyCell(): CellState {
-  return { placed: null, eliminated: false, notes: [] };
+export function createEmptySquare(): SquareState {
+  return { finalized: null, crossedOut: false, notes: [] };
 }
 
 export function createEmptyBoard(): BoardState {
@@ -41,151 +41,151 @@ export function createEmptyBoard(): BoardState {
 
 export function cloneBoard(board: BoardState): BoardState {
   const next: BoardState = {};
-  for (const [key, cell] of Object.entries(board)) {
+  for (const [key, square] of Object.entries(board)) {
     next[key] = {
-      placed: cell.placed,
-      eliminated: cell.eliminated,
-      notes: [...cell.notes],
+      finalized: square.finalized,
+      crossedOut: square.crossedOut,
+      notes: [...square.notes],
     };
   }
   return next;
 }
 
-export function getCellState(board: BoardState, row: number, col: number): CellState {
-  return board[coordKey(row, col)] ?? createEmptyCell();
+export function getSquareState(board: BoardState, row: number, col: number): SquareState {
+  return board[coordKey(row, col)] ?? createEmptySquare();
 }
 
-export function isTilePlayable(puzzle: PuzzleDef, row: number, col: number): boolean {
-  const tile = getTile(puzzle, row, col);
-  return Boolean(tile && !tile.blocked);
+export function isSquarePlayable(caseDef: CaseDef, row: number, col: number): boolean {
+  const square = getSquare(caseDef, row, col);
+  return Boolean(square && !square.blocked);
 }
 
-export function getPlacements(
-  puzzle: PuzzleDef,
+export function getFinalizedMap(
+  caseDef: CaseDef,
   board: BoardState,
 ): Partial<Record<CharacterId, Coord>> {
   const map: Partial<Record<CharacterId, Coord>> = {};
-  for (const tile of puzzle.tiles) {
-    const state = board[coordKey(tile.row, tile.col)];
-    if (state?.placed) {
-      map[state.placed] = { row: tile.row, col: tile.col };
+  for (const square of caseDef.squares) {
+    const state = board[coordKey(square.row, square.col)];
+    if (state?.finalized) {
+      map[state.finalized] = { row: square.row, col: square.col };
     }
   }
   return map;
 }
 
 /**
- * Default tap interaction for a guest tile:
- * - Ignored on blocked or eliminated (X) tiles.
- * - If this guest is already finalized here, un-finalize them.
- * - If another guest is finalized here, ignore to prevent accidental overwrite.
- * - Otherwise toggle a candidate note for this guest on the tile.
+ * Default tap interaction in Add mode:
+ * - Ignored on blocked or crossed-out (×) squares.
+ * - If this character is already finalized here, un-finalizes them.
+ * - If another character is finalized here, ignored to prevent accidental overwrite.
+ * - Otherwise toggles a candidate note for this character on the square.
  */
-export function tapGuestTile(
-  puzzle: PuzzleDef,
+export function tapCharacterSquare(
+  caseDef: CaseDef,
   board: BoardState,
   row: number,
   col: number,
   characterId: CharacterId,
 ): BoardTransition {
-  if (!isTilePlayable(puzzle, row, col)) {
+  if (!isSquarePlayable(caseDef, row, col)) {
     return { board, changed: false };
   }
 
   const key = coordKey(row, col);
-  const current = board[key] ?? createEmptyCell();
+  const current = board[key] ?? createEmptySquare();
 
-  if (current.eliminated) {
+  if (current.crossedOut) {
     return { board, changed: false };
   }
 
-  if (current.placed === characterId) {
+  if (current.finalized === characterId) {
     const draft = cloneBoard(board);
-    draft[key] = { ...current, placed: null };
+    draft[key] = { ...current, finalized: null };
     return { board: draft, changed: true };
   }
 
-  if (current.placed != null) {
+  if (current.finalized != null) {
     return { board, changed: false };
   }
 
-  return toggleCharacterNote(puzzle, board, row, col, characterId);
+  return toggleCharacterNote(caseDef, board, row, col, characterId);
 }
 
 /**
- * Finalizes (locks) a character's position on a tile, removing them from any prior tile,
- * clearing all notes for that character across the board, and crossing out all other open,
- * unoccupied tiles in the same row and column.
- * Ignored on blocked or eliminated (X) tiles.
+ * Finalizes a character on a square, removing them from any prior square,
+ * clearing all notes for that character across the board, and crossing out all
+ * other open, unoccupied squares in the same row and column.
+ * Ignored on blocked or crossed-out (×) squares.
  */
-export function finalizeCharacterPlacement(
-  puzzle: PuzzleDef,
+export function finalizeCharacter(
+  caseDef: CaseDef,
   board: BoardState,
   row: number,
   col: number,
   characterId: CharacterId,
 ): BoardTransition {
-  if (!isTilePlayable(puzzle, row, col)) {
+  if (!isSquarePlayable(caseDef, row, col)) {
     return { board, changed: false };
   }
 
   const key = coordKey(row, col);
-  const existing = board[key] ?? createEmptyCell();
-  if (existing.eliminated || existing.placed === characterId) {
+  const existing = board[key] ?? createEmptySquare();
+  if (existing.crossedOut || existing.finalized === characterId) {
     return { board, changed: false };
   }
 
   const draft = cloneBoard(board);
 
-  // Ensure each character occupies at most one tile and remove all of their notes across the board
-  for (const [existingKey, cell] of Object.entries(draft)) {
-    const hadPlaced = cell.placed === characterId;
-    const hadNote = cell.notes.includes(characterId);
-    if (hadPlaced || hadNote) {
+  // Ensure each character is finalized on at most one square and clear all of their notes
+  for (const [existingKey, square] of Object.entries(draft)) {
+    const hadFinalized = square.finalized === characterId;
+    const hadNote = square.notes.includes(characterId);
+    if (hadFinalized || hadNote) {
       draft[existingKey] = {
-        ...cell,
-        placed: hadPlaced ? null : cell.placed,
-        notes: hadNote ? cell.notes.filter((id) => id !== characterId) : cell.notes,
+        ...square,
+        finalized: hadFinalized ? null : square.finalized,
+        notes: hadNote ? square.notes.filter((id) => id !== characterId) : square.notes,
       };
     }
   }
 
-  const current = draft[key] ?? createEmptyCell();
+  const current = draft[key] ?? createEmptySquare();
   draft[key] = {
-    placed: characterId,
-    eliminated: false,
+    finalized: characterId,
+    crossedOut: false,
     notes: current.notes,
   };
 
-  // Cross out all other open, unoccupied tiles in the same row and column
-  const autoEliminatedKeys: string[] = [];
-  for (const tile of puzzle.tiles) {
-    if (tile.blocked) continue;
-    if (tile.row !== row && tile.col !== col) continue;
-    if (tile.row === row && tile.col === col) continue;
+  // Cross out all other open, unoccupied squares in the same row and column
+  const autoCrossedOutKeys: string[] = [];
+  for (const square of caseDef.squares) {
+    if (square.blocked) continue;
+    if (square.row !== row && square.col !== col) continue;
+    if (square.row === row && square.col === col) continue;
 
-    const targetKey = coordKey(tile.row, tile.col);
-    const targetCell = draft[targetKey] ?? createEmptyCell();
-    if (targetCell.placed != null) continue;
+    const targetKey = coordKey(square.row, square.col);
+    const targetSquare = draft[targetKey] ?? createEmptySquare();
+    if (targetSquare.finalized != null) continue;
 
-    if (!targetCell.eliminated) {
-      draft[targetKey] = { ...targetCell, eliminated: true };
-      autoEliminatedKeys.push(targetKey);
+    if (!targetSquare.crossedOut) {
+      draft[targetKey] = { ...targetSquare, crossedOut: true };
+      autoCrossedOutKeys.push(targetKey);
     }
   }
 
-  return { board: draft, changed: true, autoEliminatedKeys };
+  return { board: draft, changed: true, autoCrossedOutKeys };
 }
 
-export function removeCharacterPlacement(
+export function unfinalizeCharacter(
   board: BoardState,
   characterId: CharacterId,
 ): BoardTransition {
   const draft = cloneBoard(board);
   let changed = false;
-  for (const [key, cell] of Object.entries(draft)) {
-    if (cell.placed === characterId) {
-      draft[key] = { ...cell, placed: null };
+  for (const [key, square] of Object.entries(draft)) {
+    if (square.finalized === characterId) {
+      draft[key] = { ...square, finalized: null };
       changed = true;
     }
   }
@@ -193,19 +193,19 @@ export function removeCharacterPlacement(
 }
 
 export function toggleCharacterNote(
-  puzzle: PuzzleDef,
+  caseDef: CaseDef,
   board: BoardState,
   row: number,
   col: number,
   characterId: CharacterId,
 ): BoardTransition {
-  if (!isTilePlayable(puzzle, row, col)) {
+  if (!isSquarePlayable(caseDef, row, col)) {
     return { board, changed: false };
   }
 
   const key = coordKey(row, col);
-  const current = board[key] ?? createEmptyCell();
-  if (current.placed != null || current.eliminated) {
+  const current = board[key] ?? createEmptySquare();
+  if (current.finalized != null || current.crossedOut) {
     return { board, changed: false };
   }
 
@@ -216,29 +216,29 @@ export function toggleCharacterNote(
     : [...current.notes, characterId];
 
   draft[key] = {
-    placed: null,
-    eliminated: false,
+    finalized: null,
+    crossedOut: false,
     notes,
   };
   return { board: draft, changed: true };
 }
 
 export function hasBoardContent(board: BoardState): boolean {
-  for (const cell of Object.values(board)) {
-    if (cell.placed != null || cell.eliminated || cell.notes.length > 0) {
+  for (const square of Object.values(board)) {
+    if (square.finalized != null || square.crossedOut || square.notes.length > 0) {
       return true;
     }
   }
   return false;
 }
 
-export function getNextUnplacedCharacterId(
-  puzzle: PuzzleDef,
+export function getNextUnfinalizedCharacterId(
+  caseDef: CaseDef,
   board: BoardState,
   afterCharacterId?: CharacterId | null,
 ): CharacterId | null {
-  const placements = getPlacements(puzzle, board);
-  const chars = puzzle.characters;
+  const finalized = getFinalizedMap(caseDef, board);
+  const chars = caseDef.characters;
   if (chars.length === 0) return null;
 
   const startIdx = afterCharacterId
@@ -247,129 +247,129 @@ export function getNextUnplacedCharacterId(
 
   for (let offset = 0; offset < chars.length; offset++) {
     const ch = chars[(startIdx + offset) % chars.length];
-    if (!placements[ch.id]) {
+    if (!finalized[ch.id]) {
       return ch.id;
     }
   }
   return null;
 }
 
-export function setCellEliminated(
-  puzzle: PuzzleDef,
+export function setSquareCrossedOut(
+  caseDef: CaseDef,
   board: BoardState,
   row: number,
   col: number,
-  eliminated: boolean,
+  crossedOut: boolean,
 ): BoardTransition {
-  if (!isTilePlayable(puzzle, row, col)) {
+  if (!isSquarePlayable(caseDef, row, col)) {
     return { board, changed: false };
   }
 
   const key = coordKey(row, col);
-  const current = board[key] ?? createEmptyCell();
+  const current = board[key] ?? createEmptySquare();
 
-  if (eliminated) {
-    if (current.placed != null || current.eliminated) {
+  if (crossedOut) {
+    if (current.finalized != null || current.crossedOut) {
       return { board, changed: false };
     }
-  } else if (!current.eliminated) {
+  } else if (!current.crossedOut) {
     return { board, changed: false };
   }
 
   const draft = cloneBoard(board);
-  draft[key] = { ...current, eliminated };
+  draft[key] = { ...current, crossedOut };
   return { board: draft, changed: true };
 }
 
-export function toggleTileMarkOrClearPlacement(
-  puzzle: PuzzleDef,
+export function toggleSquareCrossOutOrUnfinalize(
+  caseDef: CaseDef,
   board: BoardState,
   row: number,
   col: number,
 ): BoardTransition {
-  if (!isTilePlayable(puzzle, row, col)) {
+  if (!isSquarePlayable(caseDef, row, col)) {
     return { board, changed: false };
   }
 
   const key = coordKey(row, col);
   const draft = cloneBoard(board);
-  const current = draft[key] ?? createEmptyCell();
+  const current = draft[key] ?? createEmptySquare();
 
-  if (current.placed != null) {
-    draft[key] = { ...current, placed: null };
+  if (current.finalized != null) {
+    draft[key] = { ...current, finalized: null };
     return { board: draft, changed: true };
   }
 
-  draft[key] = { ...current, eliminated: !current.eliminated };
+  draft[key] = { ...current, crossedOut: !current.crossedOut };
   return { board: draft, changed: true };
 }
 
-export function eraseCell(
-  puzzle: PuzzleDef,
+export function eraseSquare(
+  caseDef: CaseDef,
   board: BoardState,
   row: number,
   col: number,
 ): BoardTransition {
-  if (!isTilePlayable(puzzle, row, col)) {
+  if (!isSquarePlayable(caseDef, row, col)) {
     return { board, changed: false };
   }
 
   const key = coordKey(row, col);
   const current = board[key];
-  if (!current || (current.placed == null && !current.eliminated && current.notes.length === 0)) {
+  if (!current || (current.finalized == null && !current.crossedOut && current.notes.length === 0)) {
     return { board, changed: false };
   }
 
   const draft = cloneBoard(board);
-  draft[key] = createEmptyCell();
+  draft[key] = createEmptySquare();
   return { board: draft, changed: true };
 }
 
 export function getSolvedOutcome(
-  puzzle: PuzzleDef,
+  caseDef: CaseDef,
   board: BoardState,
 ): SolvedOutcome | null {
-  const placements = getPlacements(puzzle, board);
-  const result = validatePlacements(puzzle, placements);
-  if (!result.isValid || !result.killerId) return null;
+  const finalized = getFinalizedMap(caseDef, board);
+  const result = validateFinalized(caseDef, finalized);
+  if (!result.isValid || !result.murdererId) return null;
 
-  const killer = puzzle.characters.find((c) => c.id === result.killerId);
-  const victim = puzzle.characters.find((c) => c.id === result.victimId);
-  const victimCoord = placements[result.victimId];
-  if (!killer || !victim || !victimCoord) return null;
+  const murderer = caseDef.characters.find((c) => c.id === result.murdererId);
+  const victim = caseDef.characters.find((c) => c.id === result.victimId);
+  const victimCoord = finalized[result.victimId];
+  if (!murderer || !victim || !victimCoord) return null;
 
-  const tile = getTile(puzzle, victimCoord.row, victimCoord.col);
-  const room = puzzle.rooms.find((r) => r.id === tile?.roomId);
+  const square = getSquare(caseDef, victimCoord.row, victimCoord.col);
+  const room = caseDef.rooms.find((r) => r.id === square?.roomId);
   if (!room) return null;
 
-  return { killer, victim, room };
+  return { murderer, victim, room };
 }
 
 export function submitBoard(
-  puzzle: PuzzleDef,
+  caseDef: CaseDef,
   board: BoardState,
 ): SubmissionResult {
-  const placements = getPlacements(puzzle, board);
-  const placedCount = Object.keys(placements).length;
-  const totalCount = puzzle.characters.length;
+  const finalized = getFinalizedMap(caseDef, board);
+  const finalizedCount = Object.keys(finalized).length;
+  const totalCount = caseDef.characters.length;
 
-  if (placedCount < totalCount) {
-    return { status: 'incomplete', placedCount, totalCount };
+  if (finalizedCount < totalCount) {
+    return { status: 'incomplete', finalizedCount, totalCount };
   }
 
-  const validation = validatePlacements(puzzle, placements);
+  const validation = validateFinalized(caseDef, finalized);
   if (validation.isValid) {
-    const outcome = getSolvedOutcome(puzzle, board);
+    const outcome = getSolvedOutcome(caseDef, board);
     if (outcome) {
       return { status: 'solved', outcome };
     }
   }
 
   let correctCount = 0;
-  for (const ch of puzzle.characters) {
-    const placed = placements[ch.id];
-    const expected = puzzle.solution.placements[ch.id];
-    if (placed && expected && placed.row === expected.row && placed.col === expected.col) {
+  for (const ch of caseDef.characters) {
+    const actual = finalized[ch.id];
+    const expected = caseDef.solution.finalized[ch.id];
+    if (actual && expected && actual.row === expected.row && actual.col === expected.col) {
       correctCount++;
     }
   }

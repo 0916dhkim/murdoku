@@ -1,42 +1,42 @@
 import { For, Show } from 'solid-js';
-import type { PuzzleDef, TileDef } from '../game/types';
-import { getTile } from '../game/solver';
+import type { CaseDef, SquareDef } from '../game/types';
+import { getSquare } from '../game/solver';
 import { getRoomFloorSprites } from '../ui/sprites';
-import { TileSprite } from './TileSprite';
+import { PixelSprite } from './PixelSprite';
 
 interface CasePickerPageProps {
-  puzzles: PuzzleDef[];
+  cases: CaseDef[];
   solvedIds: Set<string>;
-  onSelectCase: (puzzleId: string) => void;
+  onSelectCase: (caseId: string) => void;
 }
 
-function MiniBoardPreview(props: { puzzle: PuzzleDef }) {
-  const floorSprites = () => getRoomFloorSprites(props.puzzle);
+function MiniBoardPreview(props: { caseDef: CaseDef }) {
+  const floorSprites = () => getRoomFloorSprites(props.caseDef);
 
-  const wallClass = (tile: TileDef): string => {
+  const wallClass = (square: SquareDef): string => {
     const classes: string[] = [];
-    const top = getTile(props.puzzle, tile.row - 1, tile.col);
-    const right = getTile(props.puzzle, tile.row, tile.col + 1);
-    const bottom = getTile(props.puzzle, tile.row + 1, tile.col);
-    const left = getTile(props.puzzle, tile.row, tile.col - 1);
+    const top = getSquare(props.caseDef, square.row - 1, square.col);
+    const right = getSquare(props.caseDef, square.row, square.col + 1);
+    const bottom = getSquare(props.caseDef, square.row + 1, square.col);
+    const left = getSquare(props.caseDef, square.row, square.col - 1);
 
-    if (!top || top.roomId !== tile.roomId) classes.push('mini-wall-top');
-    if (!right || right.roomId !== tile.roomId) classes.push('mini-wall-right');
-    if (!bottom || bottom.roomId !== tile.roomId) classes.push('mini-wall-bottom');
-    if (!left || left.roomId !== tile.roomId) classes.push('mini-wall-left');
+    if (!top || top.roomId !== square.roomId) classes.push('mini-wall-top');
+    if (!right || right.roomId !== square.roomId) classes.push('mini-wall-right');
+    if (!bottom || bottom.roomId !== square.roomId) classes.push('mini-wall-bottom');
+    if (!left || left.roomId !== square.roomId) classes.push('mini-wall-left');
     return classes.join(' ');
   };
 
   return (
     <div
       class="mini-board"
-      style={{ '--grid-size': props.puzzle.size }}
+      style={{ '--board-size': props.caseDef.size }}
       aria-hidden="true"
     >
-      <For each={props.puzzle.tiles}>
-        {(tile) => (
-          <div class={`mini-tile ${wallClass(tile)}`}>
-            <TileSprite sprite={floorSprites()[tile.roomId]} class="mini-tile-sprite" />
+      <For each={props.caseDef.squares}>
+        {(square) => (
+          <div class={`mini-square ${wallClass(square)}`}>
+            <PixelSprite sprite={floorSprites()[square.roomId]} class="mini-square-sprite" />
           </div>
         )}
       </For>
@@ -46,60 +46,60 @@ function MiniBoardPreview(props: { puzzle: PuzzleDef }) {
 
 export function CasePickerPage(props: CasePickerPageProps) {
   const solvedCount = () =>
-    props.puzzles.filter((p) => props.solvedIds.has(p.id)).length;
+    props.cases.filter((c) => props.solvedIds.has(c.id)).length;
 
   return (
     <div class="app-shell picker-shell">
       <header class="picker-header">
         <div>
-          <div class="case-kicker">Murder Mystery Logic Puzzles</div>
+          <div class="case-kicker">Murder Mystery Logic Cases</div>
           <h1 class="picker-title">Murdoku</h1>
           <p class="case-subtitle">
-            Choose a case below. Place every guest on the floor plan so each row and column holds
-            one person, and find who was alone with the victim.
+            Choose a case below. Finalize every character on the board so each row and column holds
+            one character, and uncover who was alone with the victim.
           </p>
         </div>
         <div class="picker-progress" aria-live="polite">
-          <strong>{solvedCount()}</strong> / {props.puzzles.length} solved
+          <strong>{solvedCount()}</strong> / {props.cases.length} solved
         </div>
       </header>
 
       <main class="case-grid" aria-label="Available cases">
-        <For each={props.puzzles}>
-          {(puzzle) => {
-            const isSolved = () => props.solvedIds.has(puzzle.id);
+        <For each={props.cases}>
+          {(caseDef) => {
+            const isSolved = () => props.solvedIds.has(caseDef.id);
 
             return (
               <button
                 type="button"
                 class="case-card"
                 classList={{ 'is-solved': isSolved() }}
-                onClick={() => props.onSelectCase(puzzle.id)}
+                onClick={() => props.onSelectCase(caseDef.id)}
               >
-                <MiniBoardPreview puzzle={puzzle} />
+                <MiniBoardPreview caseDef={caseDef} />
 
                 <div class="case-card-body">
                   <div class="case-card-meta">
-                    <span class="case-number">Case #{puzzle.number}</span>
+                    <span class="case-number">Case #{caseDef.number}</span>
                     <span class="case-tag">
-                      {puzzle.size}×{puzzle.size}
+                      {caseDef.size}×{caseDef.size}
                     </span>
                     <span
-                      class={`case-tag case-difficulty-${puzzle.difficulty.toLowerCase()}`}
+                      class={`case-tag case-difficulty-${caseDef.difficulty.toLowerCase()}`}
                     >
-                      {puzzle.difficulty}
+                      {caseDef.difficulty}
                     </span>
                     <Show when={isSolved()}>
                       <span class="case-tag case-tag-solved">Solved</span>
                     </Show>
                   </div>
 
-                  <h2 class="case-card-title">{puzzle.title}</h2>
-                  <p class="case-card-desc">{puzzle.subtitle}</p>
+                  <h2 class="case-card-title">{caseDef.title}</h2>
+                  <p class="case-card-desc">{caseDef.subtitle}</p>
 
                   <div class="case-card-footer">
                     <span>
-                      {puzzle.characters.length} guests · {puzzle.rooms.length} rooms
+                      {caseDef.characters.length} characters · {caseDef.rooms.length} rooms
                     </span>
                     <span class="case-card-cta">
                       {isSolved() ? 'Replay →' : 'Investigate →'}

@@ -1,12 +1,12 @@
 import { SHEETS } from '../ui/sprites';
 import type { SpriteRef } from '../ui/sprites';
 
-interface TileSpriteProps {
+interface PixelSpriteProps {
   sprite: SpriteRef;
   class?: string;
 }
 
-export function TileSprite(props: TileSpriteProps) {
+export function PixelSprite(props: PixelSpriteProps) {
   const sheet = () => SHEETS[props.sprite.sheet];
   const offsetX = () => -(props.sprite.col * sheet().stride);
   const offsetY = () => -(props.sprite.row * sheet().stride);
@@ -14,7 +14,7 @@ export function TileSprite(props: TileSpriteProps) {
   return (
     <svg
       class={`pixel-sprite ${props.class ?? ''}`}
-      viewBox={`0 0 ${sheet().tileSize} ${sheet().tileSize}`}
+      viewBox={`0 0 ${sheet().spriteSize} ${sheet().spriteSize}`}
       preserveAspectRatio="xMidYMid slice"
       aria-hidden="true"
     >

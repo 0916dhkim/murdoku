@@ -6,7 +6,7 @@ interface ToolbarProps {
   canReset: boolean;
   canSubmit: boolean;
   isSolved: boolean;
-  placedCount: number;
+  finalizedCount: number;
   totalCount: number;
   onSelectMode: (mode: ToolMode) => void;
   onUndo: () => void;
@@ -35,7 +35,7 @@ function ToolIcon(props: { mode: ToolMode }) {
     );
   }
 
-  if (props.mode === 'eliminate') {
+  if (props.mode === 'cross-out') {
     return (
       <svg
         class="tool-icon tool-icon-x"
@@ -76,8 +76,13 @@ function ToolIcon(props: { mode: ToolMode }) {
 }
 
 const MODES: { id: ToolMode; label: string; shortcut: string; hint: string }[] = [
-  { id: 'add', label: 'Add', shortcut: 'A', hint: 'Add — Tap to note, hold to finalize' },
-  { id: 'eliminate', label: 'Mark X', shortcut: 'X', hint: 'Mark X — Cross out impossible squares (or right-click)' },
+  { id: 'add', label: 'Add', shortcut: 'A', hint: 'Add — Tap square to note, hold to finalize' },
+  {
+    id: 'cross-out',
+    label: 'Mark ×',
+    shortcut: 'X',
+    hint: 'Mark × — Cross out squares (or right-click)',
+  },
   { id: 'erase', label: 'Erase', shortcut: 'E', hint: 'Erase — Clear squares' },
 ];
 
@@ -102,8 +107,8 @@ export function Toolbar(props: ToolbarProps) {
       </div>
 
       <div class="toolbar-actions">
-        <span class="placed-counter" aria-live="polite">
-          <strong>{props.placedCount}</strong>/{props.totalCount} finalized
+        <span class="finalized-counter" aria-live="polite">
+          <strong>{props.finalizedCount}</strong>/{props.totalCount} finalized
         </span>
         <button
           type="button"
@@ -119,7 +124,7 @@ export function Toolbar(props: ToolbarProps) {
           class="action-btn action-btn-muted"
           disabled={!props.canReset}
           onClick={props.onRequestReset}
-          title="Clear the entire board"
+          title="Reset the entire board"
         >
           Reset
         </button>
@@ -131,7 +136,7 @@ export function Toolbar(props: ToolbarProps) {
           title={
             props.canSubmit
               ? 'Submit your finalized board'
-              : `Finalize all ${props.totalCount} guests to submit`
+              : `Finalize all ${props.totalCount} characters to submit`
           }
         >
           Submit

@@ -45,7 +45,7 @@ export function ResetModal(props: ResetModalProps) {
           Reset board?
         </h2>
         <p id="reset-modal-desc" class="modal-desc">
-          This will clear all finalized guests, notes, and × marks on the current puzzle.
+          This will clear all finalized characters, notes, and × marks on the current board.
         </p>
         <div class="modal-actions">
           <button

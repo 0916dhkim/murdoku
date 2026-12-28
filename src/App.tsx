@@ -1,7 +1,7 @@
 import { Show, createMemo, createSignal, onCleanup } from 'solid-js';
-import { ALL_PUZZLES, getPuzzleById } from './game/puzzles';
+import { ALL_CASES, getCaseById } from './game/cases';
 import { CasePickerPage } from './components/CasePickerPage';
-import { PuzzlePage } from './components/PuzzlePage';
+import { CasePage } from './components/CasePage';
 
 const SOLVED_STORAGE_KEY = 'murdoku.solvedCases.v1';
 
@@ -9,7 +9,7 @@ function readCaseIdFromPath(): string | null {
   const match = window.location.pathname.match(/^\/case\/([^/]+)\/?$/);
   if (!match) return null;
   const id = decodeURIComponent(match[1]);
-  return getPuzzleById(id) ? id : null;
+  return getCaseById(id) ? id : null;
 }
 
 function loadSolvedIds(): Set<string> {
@@ -44,12 +44,12 @@ export function App() {
   window.addEventListener('popstate', handlePopState);
   onCleanup(() => window.removeEventListener('popstate', handlePopState));
 
-  const navigateToCase = (puzzleId: string) => {
-    const url = `/case/${encodeURIComponent(puzzleId)}`;
+  const navigateToCase = (caseId: string) => {
+    const url = `/case/${encodeURIComponent(caseId)}`;
     if (window.location.pathname !== url) {
       window.history.pushState(null, '', url);
     }
-    setActiveCaseId(puzzleId);
+    setActiveCaseId(caseId);
     window.scrollTo({ top: 0 });
   };
 
@@ -61,44 +61,44 @@ export function App() {
     window.scrollTo({ top: 0 });
   };
 
-  const markSolved = (puzzleId: string) => {
+  const markSolved = (caseId: string) => {
     setSolvedIds((prev) => {
-      if (prev.has(puzzleId)) return prev;
+      if (prev.has(caseId)) return prev;
       const next = new Set(prev);
-      next.add(puzzleId);
+      next.add(caseId);
       saveSolvedIds(next);
       return next;
     });
   };
 
-  const activePuzzle = createMemo(() => {
+  const activeCase = createMemo(() => {
     const id = activeCaseId();
-    return id ? getPuzzleById(id) ?? null : null;
+    return id ? getCaseById(id) ?? null : null;
   });
 
   const nextCaseId = createMemo(() => {
-    const current = activePuzzle();
+    const current = activeCase();
     if (!current) return null;
-    const idx = ALL_PUZZLES.findIndex((p) => p.id === current.id);
-    if (idx < 0 || idx + 1 >= ALL_PUZZLES.length) return null;
-    return ALL_PUZZLES[idx + 1].id;
+    const idx = ALL_CASES.findIndex((c) => c.id === current.id);
+    if (idx < 0 || idx + 1 >= ALL_CASES.length) return null;
+    return ALL_CASES[idx + 1].id;
   });
 
   return (
     <Show
-      when={activePuzzle()}
+      when={activeCase()}
       keyed
       fallback={
         <CasePickerPage
-          puzzles={ALL_PUZZLES}
+          cases={ALL_CASES}
           solvedIds={solvedIds()}
           onSelectCase={navigateToCase}
         />
       }
     >
-      {(puzzle) => (
-        <PuzzlePage
-          puzzle={puzzle}
+      {(caseDef) => (
+        <CasePage
+          caseDef={caseDef}
           onBack={navigateHome}
           onSolved={markSolved}
           onNextCase={

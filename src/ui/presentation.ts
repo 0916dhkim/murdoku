@@ -1,6 +1,6 @@
-import type { CharacterId, Coord, PuzzleDef, RoomId } from '../game/types';
+import type { CaseDef, CharacterId, Coord, RoomId } from '../game/types';
 
-export type ToolMode = 'add' | 'eliminate' | 'erase';
+export type ToolMode = 'add' | 'cross-out' | 'erase';
 
 export const CLUE_HIGHLIGHT_COLOR = '#2563eb';
 export const HOLD_TO_FINALIZE_MS = 760;
@@ -19,10 +19,10 @@ const SUSPECT_PALETTE = [
 
 const VICTIM_COLOR = '#b5312c';
 
-export function getCharacterColors(puzzle: PuzzleDef): Record<CharacterId, string> {
+export function getCharacterColors(caseDef: CaseDef): Record<CharacterId, string> {
   const colors: Record<CharacterId, string> = {};
   let suspectIdx = 0;
-  for (const ch of puzzle.characters) {
+  for (const ch of caseDef.characters) {
     if (ch.role === 'victim') {
       colors[ch.id] = VICTIM_COLOR;
     } else {
@@ -33,16 +33,16 @@ export function getCharacterColors(puzzle: PuzzleDef): Record<CharacterId, strin
   return colors;
 }
 
-export function getRoomLabelCoords(puzzle: PuzzleDef): Record<RoomId, Coord> {
+export function getRoomLabelCoords(caseDef: CaseDef): Record<RoomId, Coord> {
   const anchors: Record<RoomId, Coord> = {};
-  for (const tile of puzzle.tiles) {
-    const existing = anchors[tile.roomId];
+  for (const square of caseDef.squares) {
+    const existing = anchors[square.roomId];
     if (
       !existing ||
-      tile.row < existing.row ||
-      (tile.row === existing.row && tile.col < existing.col)
+      square.row < existing.row ||
+      (square.row === existing.row && square.col < existing.col)
     ) {
-      anchors[tile.roomId] = { row: tile.row, col: tile.col };
+      anchors[square.roomId] = { row: square.row, col: square.col };
     }
   }
   return anchors;

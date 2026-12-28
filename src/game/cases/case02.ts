@@ -1,5 +1,5 @@
-import type { PuzzleDef, RoomDef, RoomId, TileDef, TileFeature } from '../types';
-import { isNextToFeature } from '../solver';
+import type { CaseDef, ObjectType, RoomDef, RoomId, SquareDef } from '../types';
+import { isNextToObject } from '../solver';
 
 const rooms: RoomDef[] = [
   { id: 'kitchen', name: 'Kitchen' },
@@ -20,62 +20,62 @@ const roomLayout: RoomId[][] = [
   ['study', 'study', 'study', 'lounge', 'lounge', 'lounge', 'lounge'],
 ];
 
-const featureMap: Record<string, { feature: TileFeature; blocked?: boolean }> = {
+const objectMap: Record<string, { object: ObjectType; blocked?: boolean }> = {
   // Kitchen
-  '0,0': { feature: 'stove', blocked: true },
-  '1,1': { feature: 'rug' },
-  '2,0': { feature: 'chair' },
+  '0,0': { object: 'stove', blocked: true },
+  '1,1': { object: 'rug' },
+  '2,0': { object: 'chair' },
   // Gallery
-  '1,2': { feature: 'chair' },
-  '1,3': { feature: 'candelabra', blocked: true },
-  '1,4': { feature: 'rug' },
+  '1,2': { object: 'chair' },
+  '1,3': { object: 'candelabra', blocked: true },
+  '1,4': { object: 'rug' },
   // Conservatory
-  '0,6': { feature: 'fountain', blocked: true },
-  '1,5': { feature: 'chair' },
-  '1,6': { feature: 'plant', blocked: true },
-  '2,6': { feature: 'rug' },
+  '0,6': { object: 'fountain', blocked: true },
+  '1,5': { object: 'chair' },
+  '1,6': { object: 'plant', blocked: true },
+  '2,6': { object: 'rug' },
   // Ballroom
-  '2,3': { feature: 'piano', blocked: true },
-  '2,4': { feature: 'piano', blocked: true },
-  '3,2': { feature: 'rug' },
-  '4,2': { feature: 'chair' },
-  '4,4': { feature: 'rug' },
+  '2,3': { object: 'piano', blocked: true },
+  '2,4': { object: 'piano', blocked: true },
+  '3,2': { object: 'rug' },
+  '4,2': { object: 'chair' },
+  '4,4': { object: 'rug' },
   // Study
-  '3,0': { feature: 'desk', blocked: true },
-  '4,1': { feature: 'chair' },
-  '5,0': { feature: 'bookcase', blocked: true },
-  '6,2': { feature: 'rug' },
+  '3,0': { object: 'desk', blocked: true },
+  '4,1': { object: 'chair' },
+  '5,0': { object: 'bookcase', blocked: true },
+  '6,2': { object: 'rug' },
   // Lounge
-  '4,5': { feature: 'table', blocked: true },
-  '4,6': { feature: 'table', blocked: true },
-  '6,3': { feature: 'chair' },
-  '6,6': { feature: 'fireplace', blocked: true },
+  '4,5': { object: 'table', blocked: true },
+  '4,6': { object: 'table', blocked: true },
+  '6,3': { object: 'chair' },
+  '6,6': { object: 'fireplace', blocked: true },
 };
 
-const tiles: TileDef[] = [];
+const squares: SquareDef[] = [];
 for (let row = 0; row < 7; row++) {
   for (let col = 0; col < 7; col++) {
-    const meta = featureMap[`${row},${col}`];
-    tiles.push({
+    const meta = objectMap[`${row},${col}`];
+    squares.push({
       row,
       col,
       roomId: roomLayout[row][col],
-      feature: meta?.feature,
+      object: meta?.object,
       blocked: meta?.blocked ?? false,
     });
   }
 }
 
-export const case02: PuzzleDef = {
+export const case02: CaseDef = {
   id: 'case-02',
   number: 2,
   title: 'The Last Encore',
   subtitle:
-    'The final chord echoed through the ballroom before silence fell. Deduce every seat to find who was alone with Valerie.',
+    'The final chord echoed through the ballroom before silence fell. Deduce every square to find who was alone with Valerie.',
   difficulty: 'Medium',
   size: 7,
   rooms,
-  tiles,
+  squares,
   characters: [
     {
       id: 'arthur',
@@ -84,9 +84,9 @@ export const case02: PuzzleDef = {
       gender: 'male',
       role: 'suspect',
       clueText: 'Arthur was beside the stove.',
-      landmarkFeatures: ['stove'],
-      tileFilter: (tile, puzzle) => isNextToFeature(puzzle, tile, 'stove'),
-      check: (ctx) => ctx.isNextToFeature(ctx.placements.arthur, 'stove'),
+      landmarkObjects: ['stove'],
+      squareFilter: (square, caseDef) => isNextToObject(caseDef, square, 'stove'),
+      check: (ctx) => ctx.isNextToObject(ctx.finalized.arthur, 'stove'),
     },
     {
       id: 'camille',
@@ -95,9 +95,9 @@ export const case02: PuzzleDef = {
       gender: 'female',
       role: 'suspect',
       clueText: 'Camille was beside the candelabra.',
-      landmarkFeatures: ['candelabra'],
-      tileFilter: (tile, puzzle) => isNextToFeature(puzzle, tile, 'candelabra'),
-      check: (ctx) => ctx.isNextToFeature(ctx.placements.camille, 'candelabra'),
+      landmarkObjects: ['candelabra'],
+      squareFilter: (square, caseDef) => isNextToObject(caseDef, square, 'candelabra'),
+      check: (ctx) => ctx.isNextToObject(ctx.finalized.camille, 'candelabra'),
     },
     {
       id: 'gideon',
@@ -106,9 +106,9 @@ export const case02: PuzzleDef = {
       gender: 'male',
       role: 'suspect',
       clueText: 'Gideon was beside the potted plant.',
-      landmarkFeatures: ['plant'],
-      tileFilter: (tile, puzzle) => isNextToFeature(puzzle, tile, 'plant'),
-      check: (ctx) => ctx.isNextToFeature(ctx.placements.gideon, 'plant'),
+      landmarkObjects: ['plant'],
+      squareFilter: (square, caseDef) => isNextToObject(caseDef, square, 'plant'),
+      check: (ctx) => ctx.isNextToObject(ctx.finalized.gideon, 'plant'),
     },
     {
       id: 'helena',
@@ -117,13 +117,13 @@ export const case02: PuzzleDef = {
       gender: 'female',
       role: 'suspect',
       clueText: 'Helena was on a chair in the same room as another woman.',
-      tileFilter: (tile) => tile.feature === 'chair',
+      squareFilter: (square) => square.object === 'chair',
       check: (ctx) => {
-        const tile = ctx.tileAt(ctx.placements.helena);
-        if (tile.feature !== 'chair') return false;
-        return ctx.charactersInRoom(tile.roomId).some((id) => {
+        const square = ctx.squareAt(ctx.finalized.helena);
+        if (square.object !== 'chair') return false;
+        return ctx.charactersInRoom(square.roomId).some((id) => {
           if (id === 'helena') return false;
-          const ch = ctx.puzzle.characters.find((c) => c.id === id);
+          const ch = ctx.caseDef.characters.find((c) => c.id === id);
           return ch?.gender === 'female';
         });
       },
@@ -135,9 +135,9 @@ export const case02: PuzzleDef = {
       gender: 'male',
       role: 'suspect',
       clueText: 'Marcus was beside the bookcase.',
-      landmarkFeatures: ['bookcase'],
-      tileFilter: (tile, puzzle) => isNextToFeature(puzzle, tile, 'bookcase'),
-      check: (ctx) => ctx.isNextToFeature(ctx.placements.marcus, 'bookcase'),
+      landmarkObjects: ['bookcase'],
+      squareFilter: (square, caseDef) => isNextToObject(caseDef, square, 'bookcase'),
+      check: (ctx) => ctx.isNextToObject(ctx.finalized.marcus, 'bookcase'),
     },
     {
       id: 'nadia',
@@ -146,9 +146,9 @@ export const case02: PuzzleDef = {
       gender: 'female',
       role: 'suspect',
       clueText: 'Nadia was beside the dining table.',
-      landmarkFeatures: ['table'],
-      tileFilter: (tile, puzzle) => isNextToFeature(puzzle, tile, 'table'),
-      check: (ctx) => ctx.isNextToFeature(ctx.placements.nadia, 'table'),
+      landmarkObjects: ['table'],
+      squareFilter: (square, caseDef) => isNextToObject(caseDef, square, 'table'),
+      check: (ctx) => ctx.isNextToObject(ctx.finalized.nadia, 'table'),
     },
     {
       id: 'valerie',
@@ -157,13 +157,13 @@ export const case02: PuzzleDef = {
       gender: 'female',
       role: 'victim',
       clueText: 'Valerie was beside the piano.',
-      landmarkFeatures: ['piano'],
-      tileFilter: (tile, puzzle) => isNextToFeature(puzzle, tile, 'piano'),
-      check: (ctx) => ctx.isNextToFeature(ctx.placements.valerie, 'piano'),
+      landmarkObjects: ['piano'],
+      squareFilter: (square, caseDef) => isNextToObject(caseDef, square, 'piano'),
+      check: (ctx) => ctx.isNextToObject(ctx.finalized.valerie, 'piano'),
     },
   ],
   solution: {
-    placements: {
+    finalized: {
       arthur: { row: 0, col: 1 },
       camille: { row: 1, col: 4 },
       gideon: { row: 2, col: 6 },
@@ -172,7 +172,7 @@ export const case02: PuzzleDef = {
       nadia: { row: 5, col: 5 },
       valerie: { row: 3, col: 3 },
     },
-    killerId: 'helena',
+    murdererId: 'helena',
     victimId: 'valerie',
   },
 };

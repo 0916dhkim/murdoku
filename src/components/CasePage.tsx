@@ -1,46 +1,46 @@
 import { Show, createMemo, createSignal, onCleanup } from 'solid-js';
 import {
   createEmptyBoard,
-  eraseCell,
-  finalizeCharacterPlacement,
-  getNextUnplacedCharacterId,
-  getPlacements,
+  eraseSquare,
+  finalizeCharacter,
+  getFinalizedMap,
+  getNextUnfinalizedCharacterId,
   hasBoardContent,
-  setCellEliminated,
+  setSquareCrossedOut,
   submitBoard,
-  tapGuestTile,
-  toggleTileMarkOrClearPlacement,
+  tapCharacterSquare,
+  toggleSquareCrossOutOrUnfinalize,
 } from '../game/board';
 import type { BoardTransition, SubmissionResult } from '../game/board';
-import { getClueHighlights, getRowColConflicts, getTile } from '../game/solver';
-import type { BoardState, CharacterId, PuzzleDef } from '../game/types';
+import { getClueHighlights, getRowColConflicts, getSquare } from '../game/solver';
+import type { BoardState, CaseDef, CharacterId } from '../game/types';
 import { getCharacterColors, getRoomLabelCoords } from '../ui/presentation';
 import type { ToolMode } from '../ui/presentation';
 import { getRoomFloorSprites } from '../ui/sprites';
 import { Board } from './Board';
 import type { FinalizeRipple } from './Board';
-import { SuspectPanel } from './SuspectPanel';
+import { CharacterPanel } from './CharacterPanel';
 import { Toolbar } from './Toolbar';
 import { SolvedBanner } from './SolvedBanner';
 import { ResetModal } from './ResetModal';
 
-interface PuzzlePageProps {
-  puzzle: PuzzleDef;
+interface CasePageProps {
+  caseDef: CaseDef;
   onBack: () => void;
-  onSolved: (puzzleId: string) => void;
+  onSolved: (caseId: string) => void;
   onNextCase?: () => void;
 }
 
-export function PuzzlePage(props: PuzzlePageProps) {
-  const puzzle = props.puzzle;
-  const roomFloorSprites = getRoomFloorSprites(puzzle);
-  const roomLabelCoords = getRoomLabelCoords(puzzle);
-  const characterColors = getCharacterColors(puzzle);
+export function CasePage(props: CasePageProps) {
+  const caseDef = props.caseDef;
+  const roomFloorSprites = getRoomFloorSprites(caseDef);
+  const roomLabelCoords = getRoomLabelCoords(caseDef);
+  const characterColors = getCharacterColors(caseDef);
 
   const [board, setBoard] = createSignal<BoardState>(createEmptyBoard());
   const [history, setHistory] = createSignal<BoardState[]>([]);
   const [selectedCharId, setSelectedCharId] = createSignal<CharacterId | null>(
-    puzzle.characters[0]?.id ?? null,
+    caseDef.characters[0]?.id ?? null,
   );
   const [hoveredCharId, setHoveredCharId] = createSignal<CharacterId | null>(null);
   const [toolMode, setToolMode] = createSignal<ToolMode>('add');
@@ -61,26 +61,26 @@ export function PuzzlePage(props: PuzzlePageProps) {
   onCleanup(clearRipple);
 
   const roomNameById: Record<string, string> = {};
-  for (const room of puzzle.rooms) {
+  for (const room of caseDef.rooms) {
     roomNameById[room.id] = room.name;
   }
 
-  const placements = createMemo(() => getPlacements(puzzle, board()));
-  const placedRooms = createMemo<Partial<Record<CharacterId, string>>>(() => {
+  const finalizedMap = createMemo(() => getFinalizedMap(caseDef, board()));
+  const finalizedRooms = createMemo<Partial<Record<CharacterId, string>>>(() => {
     const map: Partial<Record<CharacterId, string>> = {};
-    for (const [charId, coord] of Object.entries(placements())) {
+    for (const [charId, coord] of Object.entries(finalizedMap())) {
       if (!coord) continue;
-      const tile = getTile(puzzle, coord.row, coord.col);
-      if (tile) {
-        map[charId] = roomNameById[tile.roomId] ?? tile.roomId;
+      const square = getSquare(caseDef, coord.row, coord.col);
+      if (square) {
+        map[charId] = roomNameById[square.roomId] ?? square.roomId;
       }
     }
     return map;
   });
-  const placedCount = createMemo(() => Object.keys(placements()).length);
+  const finalizedCount = createMemo(() => Object.keys(finalizedMap()).length);
   const canReset = createMemo(() => hasBoardContent(board()));
-  const canSubmit = createMemo(() => placedCount() === puzzle.characters.length);
-  const conflicts = createMemo(() => getRowColConflicts(placements()));
+  const canSubmit = createMemo(() => finalizedCount() === caseDef.characters.length);
+  const conflicts = createMemo(() => getRowColConflicts(finalizedMap()));
 
   const solvedOutcome = createMemo(() => {
     const res = submission();
@@ -94,22 +94,22 @@ export function PuzzlePage(props: PuzzlePageProps) {
 
   const clueHighlights = createMemo(() => {
     const charId = activeHighlightCharId();
-    return charId ? getClueHighlights(puzzle, charId) : null;
+    return charId ? getClueHighlights(caseDef, charId) : null;
   });
 
   const syncSelectionForBoard = (
     nextBoard: BoardState,
     afterCharacterId?: CharacterId | null,
   ) => {
-    const nextPlacements = getPlacements(puzzle, nextBoard);
+    const nextFinalized = getFinalizedMap(caseDef, nextBoard);
     const currentSel = selectedCharId();
-    if (currentSel == null || nextPlacements[currentSel]) {
+    if (currentSel == null || nextFinalized[currentSel]) {
       setSelectedCharId(
-        getNextUnplacedCharacterId(puzzle, nextBoard, afterCharacterId ?? currentSel),
+        getNextUnfinalizedCharacterId(caseDef, nextBoard, afterCharacterId ?? currentSel),
       );
     }
     const currentHover = hoveredCharId();
-    if (currentHover && nextPlacements[currentHover]) {
+    if (currentHover && nextFinalized[currentHover]) {
       setHoveredCharId(null);
     }
   };
@@ -129,22 +129,16 @@ export function PuzzlePage(props: PuzzlePageProps) {
     syncSelectionForBoard(transition.board, afterCharacterId);
   };
 
-  const handleCellTap = (row: number, col: number) => {
+  const handleSquareTap = (row: number, col: number) => {
     const charId = selectedCharId();
     if (!charId) return;
-    applyTransition(tapGuestTile(puzzle, board(), row, col, charId));
+    applyTransition(tapCharacterSquare(caseDef, board(), row, col, charId));
   };
 
-  const handleCellFinalize = (row: number, col: number) => {
+  const handleSquareFinalize = (row: number, col: number) => {
     const charId = selectedCharId();
     if (!charId) return;
-    const transition = finalizeCharacterPlacement(
-      puzzle,
-      board(),
-      row,
-      col,
-      charId,
-    );
+    const transition = finalizeCharacter(caseDef, board(), row, col, charId);
     applyTransition(transition, true, charId);
     if (transition.changed) {
       clearRipple();
@@ -152,7 +146,7 @@ export function PuzzlePage(props: PuzzlePageProps) {
       setFinalizeRipple({
         id: rippleCounter,
         origin: { row, col },
-        eliminatedKeys: new Set(transition.autoEliminatedKeys ?? []),
+        crossedOutKeys: new Set(transition.autoCrossedOutKeys ?? []),
       });
       rippleTimer = window.setTimeout(() => {
         rippleTimer = null;
@@ -161,29 +155,29 @@ export function PuzzlePage(props: PuzzlePageProps) {
     }
   };
 
-  const handleCellDragPaint = (
+  const handleSquareDragPaint = (
     row: number,
     col: number,
-    action: 'eliminate-add' | 'eliminate-remove' | 'erase',
+    action: 'cross-out-add' | 'cross-out-remove' | 'erase',
     isFirstInStroke: boolean,
   ) => {
-    if (action === 'eliminate-add') {
-      applyTransition(setCellEliminated(puzzle, board(), row, col, true), isFirstInStroke);
+    if (action === 'cross-out-add') {
+      applyTransition(setSquareCrossedOut(caseDef, board(), row, col, true), isFirstInStroke);
       return;
     }
-    if (action === 'eliminate-remove') {
-      applyTransition(setCellEliminated(puzzle, board(), row, col, false), isFirstInStroke);
+    if (action === 'cross-out-remove') {
+      applyTransition(setSquareCrossedOut(caseDef, board(), row, col, false), isFirstInStroke);
       return;
     }
-    applyTransition(eraseCell(puzzle, board(), row, col), isFirstInStroke);
+    applyTransition(eraseSquare(caseDef, board(), row, col), isFirstInStroke);
   };
 
-  const handleCellRightClick = (row: number, col: number) => {
-    applyTransition(toggleTileMarkOrClearPlacement(puzzle, board(), row, col));
+  const handleSquareRightClick = (row: number, col: number) => {
+    applyTransition(toggleSquareCrossOutOrUnfinalize(caseDef, board(), row, col));
   };
 
   const handleSelectCharacter = (id: CharacterId) => {
-    if (placements()[id]) return;
+    if (finalizedMap()[id]) return;
     setSelectedCharId(id);
     if (toolMode() !== 'add') {
       setToolMode('add');
@@ -191,10 +185,10 @@ export function PuzzlePage(props: PuzzlePageProps) {
   };
 
   const handleSubmit = () => {
-    const result = submitBoard(puzzle, board());
+    const result = submitBoard(caseDef, board());
     setSubmission(result);
     if (result.status === 'solved') {
-      props.onSolved(puzzle.id);
+      props.onSolved(caseDef.id);
     }
   };
 
@@ -218,7 +212,7 @@ export function PuzzlePage(props: PuzzlePageProps) {
     setShowResetModal(false);
     const empty = createEmptyBoard();
     setBoard(empty);
-    setSelectedCharId(puzzle.characters[0]?.id ?? null);
+    setSelectedCharId(caseDef.characters[0]?.id ?? null);
     setHoveredCharId(null);
   };
 
@@ -243,7 +237,7 @@ export function PuzzlePage(props: PuzzlePageProps) {
       return;
     }
     if (key === 'x') {
-      setToolMode('eliminate');
+      setToolMode('cross-out');
       return;
     }
     if (key === 'e' && !e.shiftKey) {
@@ -252,8 +246,8 @@ export function PuzzlePage(props: PuzzlePageProps) {
     }
 
     const num = Number(key);
-    if (num >= 1 && num <= puzzle.characters.length) {
-      handleSelectCharacter(puzzle.characters[num - 1].id);
+    if (num >= 1 && num <= caseDef.characters.length) {
+      handleSelectCharacter(caseDef.characters[num - 1].id);
     }
   };
 
@@ -269,11 +263,11 @@ export function PuzzlePage(props: PuzzlePageProps) {
               ← All Cases
             </button>
             <span class="case-kicker">
-              Case #{puzzle.number} · {puzzle.size}×{puzzle.size} · {puzzle.difficulty}
+              Case #{caseDef.number} · {caseDef.size}×{caseDef.size} · {caseDef.difficulty}
             </span>
           </div>
-          <h1 class="case-title">{puzzle.title}</h1>
-          <p class="case-subtitle">{puzzle.subtitle}</p>
+          <h1 class="case-title">{caseDef.title}</h1>
+          <p class="case-subtitle">{caseDef.subtitle}</p>
         </div>
         <button
           type="button"
@@ -289,22 +283,22 @@ export function PuzzlePage(props: PuzzlePageProps) {
         <section class="rules-drawer" aria-label="How to play">
           <ol class="rules-list">
             <li>
-              <strong>One per row &amp; column:</strong> Finalize all {puzzle.characters.length}{' '}
-              guests on the {puzzle.size}×{puzzle.size} map with exactly one person in each row and
-              each column.
+              <strong>One per row &amp; column:</strong> Finalize all {caseDef.characters.length}{' '}
+              characters on the {caseDef.size}×{caseDef.size} board with exactly one character in
+              each row and each column.
             </li>
             <li>
-              <strong>Every clue is true:</strong> Use room boundaries, standable items (chairs,
-              rugs), and blocked fixtures to deduce each spot. &ldquo;Beside&rdquo; means directly
+              <strong>Every clue is true:</strong> Use room walls, standable objects (chairs,
+              rugs), and blocked objects to deduce each square. &ldquo;Beside&rdquo; means directly
               up, down, left, or right in the same room.
             </li>
             <li>
-              <strong>Find the killer:</strong> The victim was alone in a room with the murderer.
+              <strong>Find the murderer:</strong> The victim was alone in a room with the murderer.
             </li>
             <li>
-              <strong>Controls:</strong> Click a tile to toggle a note; <strong>press &amp; hold</strong>{' '}
-              to finalize the selected guest. Right-click any tile to toggle ×. Click{' '}
-              <strong>Submit</strong> once all {puzzle.characters.length} guests are finalized.
+              <strong>Controls:</strong> Tap a square to toggle a note; <strong>press &amp; hold</strong>{' '}
+              to finalize the selected character. Right-click any square to cross out (×). Click{' '}
+              <strong>Submit</strong> once all {caseDef.characters.length} characters are finalized.
             </li>
           </ol>
         </section>
@@ -313,7 +307,7 @@ export function PuzzlePage(props: PuzzlePageProps) {
       <Show when={solvedOutcome()}>
         {(solved) => (
           <SolvedBanner
-            killer={solved().killer}
+            murderer={solved().murderer}
             victim={solved().victim}
             room={solved().room}
             characterColors={characterColors}
@@ -330,8 +324,8 @@ export function PuzzlePage(props: PuzzlePageProps) {
           return (
             <div class="status-notice" role="status" aria-live="polite">
               {incorrect().hasRowColConflict
-                ? 'Row or column conflict: only one person can occupy each row and each column.'
-                : `Not quite — ${incorrect().correctCount} of ${incorrect().totalCount} guests are in the right spot.`}
+                ? 'Row or column conflict: only one character can occupy each row and each column.'
+                : `Not quite — ${incorrect().correctCount} of ${incorrect().totalCount} characters are on the right square.`}
             </div>
           );
         }}
@@ -345,8 +339,8 @@ export function PuzzlePage(props: PuzzlePageProps) {
             canReset={canReset()}
             canSubmit={canSubmit()}
             isSolved={Boolean(solvedOutcome())}
-            placedCount={placedCount()}
-            totalCount={puzzle.characters.length}
+            finalizedCount={finalizedCount()}
+            totalCount={caseDef.characters.length}
             onSelectMode={setToolMode}
             onUndo={handleUndo}
             onRequestReset={() => setShowResetModal(true)}
@@ -354,7 +348,7 @@ export function PuzzlePage(props: PuzzlePageProps) {
           />
 
           <Board
-            puzzle={puzzle}
+            caseDef={caseDef}
             board={board()}
             roomFloorSprites={roomFloorSprites}
             roomLabelCoords={roomLabelCoords}
@@ -365,21 +359,21 @@ export function PuzzlePage(props: PuzzlePageProps) {
             finalizeRipple={finalizeRipple()}
             toolMode={toolMode()}
             conflicts={conflicts()}
-            solvedKillerId={solvedOutcome()?.killer.id ?? null}
+            solvedMurdererId={solvedOutcome()?.murderer.id ?? null}
             solvedVictimId={solvedOutcome()?.victim.id ?? null}
-            onCellTap={handleCellTap}
-            onCellFinalize={handleCellFinalize}
-            onCellDragPaint={handleCellDragPaint}
-            onCellRightClick={handleCellRightClick}
+            onSquareTap={handleSquareTap}
+            onSquareFinalize={handleSquareFinalize}
+            onSquareDragPaint={handleSquareDragPaint}
+            onSquareRightClick={handleSquareRightClick}
           />
         </div>
 
-        <SuspectPanel
-          characters={puzzle.characters}
+        <CharacterPanel
+          characters={caseDef.characters}
           characterColors={characterColors}
           selectedCharId={selectedCharId()}
-          placedRooms={placedRooms()}
-          solvedKillerId={solvedOutcome()?.killer.id ?? null}
+          finalizedRooms={finalizedRooms()}
+          solvedMurdererId={solvedOutcome()?.murderer.id ?? null}
           solvedVictimId={solvedOutcome()?.victim.id ?? null}
           onSelectCharacter={handleSelectCharacter}
           onHoverCharacter={setHoveredCharId}

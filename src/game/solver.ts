@@ -1,24 +1,28 @@
 import type {
+  CaseDef,
   CharacterId,
   ClueContext,
   ClueHighlights,
   Coord,
-  PlacementMap,
-  PuzzleDef,
+  FinalizedMap,
+  ObjectType,
   RoomId,
-  TileDef,
-  TileFeature,
+  SquareDef,
 } from './types';
 
 export function coordKey(row: number, col: number): string {
   return `${row},${col}`;
 }
 
-export function getTile(puzzle: PuzzleDef, row: number, col: number): TileDef | undefined {
-  if (row < 0 || row >= puzzle.size || col < 0 || col >= puzzle.size) {
+export function getSquare(
+  caseDef: CaseDef,
+  row: number,
+  col: number,
+): SquareDef | undefined {
+  if (row < 0 || row >= caseDef.size || col < 0 || col >= caseDef.size) {
     return undefined;
   }
-  return puzzle.tiles[row * puzzle.size + col];
+  return caseDef.squares[row * caseDef.size + col];
 }
 
 export function isOrthogonallyAdjacent(a: Coord, b: Coord): boolean {
@@ -27,12 +31,12 @@ export function isOrthogonallyAdjacent(a: Coord, b: Coord): boolean {
   return dr + dc === 1;
 }
 
-export function isNextToFeature(
-  puzzle: PuzzleDef,
+export function isNextToObject(
+  caseDef: CaseDef,
   coord: Coord,
-  feature: TileFeature,
+  object: ObjectType,
 ): boolean {
-  const origin = getTile(puzzle, coord.row, coord.col);
+  const origin = getSquare(caseDef, coord.row, coord.col);
   if (!origin) return false;
 
   const dirs = [
@@ -42,8 +46,8 @@ export function isNextToFeature(
     [0, 1],
   ];
   for (const [dr, dc] of dirs) {
-    const neighbor = getTile(puzzle, coord.row + dr, coord.col + dc);
-    if (neighbor && neighbor.roomId === origin.roomId && neighbor.feature === feature) {
+    const neighbor = getSquare(caseDef, coord.row + dr, coord.col + dc);
+    if (neighbor && neighbor.roomId === origin.roomId && neighbor.object === object) {
       return true;
     }
   }
@@ -51,22 +55,22 @@ export function isNextToFeature(
 }
 
 export function buildClueContext(
-  puzzle: PuzzleDef,
-  placements: PlacementMap,
+  caseDef: CaseDef,
+  finalized: FinalizedMap,
 ): ClueContext {
-  const tileAt = (coord: Coord): TileDef => {
-    const tile = getTile(puzzle, coord.row, coord.col);
-    if (!tile) {
+  const squareAt = (coord: Coord): SquareDef => {
+    const square = getSquare(caseDef, coord.row, coord.col);
+    if (!square) {
       throw new Error(`Invalid coordinate (${coord.row}, ${coord.col})`);
     }
-    return tile;
+    return square;
   };
 
-  const roomOf = (coord: Coord): RoomId => tileAt(coord).roomId;
+  const roomOf = (coord: Coord): RoomId => squareAt(coord).roomId;
 
   const charactersInRoom = (roomId: RoomId): CharacterId[] => {
     const ids: CharacterId[] = [];
-    for (const [charId, coord] of Object.entries(placements)) {
+    for (const [charId, coord] of Object.entries(finalized)) {
       if (roomOf(coord) === roomId) {
         ids.push(charId);
       }
@@ -75,70 +79,70 @@ export function buildClueContext(
   };
 
   return {
-    puzzle,
-    placements,
-    tileAt,
+    caseDef,
+    finalized,
+    squareAt,
     roomOf,
-    isAdjacent: (a, b) => isOrthogonallyAdjacent(a, b) && roomOf(a) === roomOf(b),
-    isNextToFeature: (coord, feature) => isNextToFeature(puzzle, coord, feature),
+    isBeside: (a, b) => isOrthogonallyAdjacent(a, b) && roomOf(a) === roomOf(b),
+    isNextToObject: (coord, object) => isNextToObject(caseDef, coord, object),
     charactersInRoom,
   };
 }
 
-export function getVictim(puzzle: PuzzleDef) {
-  const victim = puzzle.characters.find((c) => c.role === 'victim');
+export function getVictim(caseDef: CaseDef) {
+  const victim = caseDef.characters.find((c) => c.role === 'victim');
   if (!victim) {
-    throw new Error(`Puzzle ${puzzle.id} has no victim`);
+    throw new Error(`Case ${caseDef.id} has no victim`);
   }
   return victim;
 }
 
-export function findKiller(
-  puzzle: PuzzleDef,
-  placements: PlacementMap,
+export function findMurderer(
+  caseDef: CaseDef,
+  finalized: FinalizedMap,
 ): CharacterId | null {
-  const victim = getVictim(puzzle);
-  const victimCoord = placements[victim.id];
+  const victim = getVictim(caseDef);
+  const victimCoord = finalized[victim.id];
   if (!victimCoord) return null;
 
-  const ctx = buildClueContext(puzzle, placements);
+  const ctx = buildClueContext(caseDef, finalized);
   const victimRoom = ctx.roomOf(victimCoord);
   const occupants = ctx.charactersInRoom(victimRoom);
   if (occupants.length !== 2) return null;
 
-  const killerId = occupants.find((id) => id !== victim.id);
-  return killerId ?? null;
+  const murdererId = occupants.find((id) => id !== victim.id);
+  return murdererId ?? null;
 }
 
 export interface ValidationResult {
   isComplete: boolean;
   isValid: boolean;
-  killerId: CharacterId | null;
+  murdererId: CharacterId | null;
   victimId: CharacterId;
   hasRowColConflict: boolean;
   violatedClueIds: CharacterId[];
   murderRuleSatisfied: boolean;
 }
 
-export function validatePlacements(
-  puzzle: PuzzleDef,
-  placements: Partial<PlacementMap>,
+export function validateFinalized(
+  caseDef: CaseDef,
+  finalized: Partial<FinalizedMap>,
 ): ValidationResult {
-  const victim = getVictim(puzzle);
-  const placedIds = Object.keys(placements);
-  const isComplete = placedIds.length === puzzle.characters.length;
+  const victim = getVictim(caseDef);
+  const finalizedIds = Object.keys(finalized);
+  const isComplete = finalizedIds.length === caseDef.characters.length;
 
   const usedRows = new Set<number>();
   const usedCols = new Set<number>();
   let hasRowColConflict = false;
-  let hasBlockedTile = false;
+  let hasBlockedSquare = false;
 
-  for (const charId of placedIds) {
-    const coord = placements[charId];
+  for (const charId of finalizedIds) {
+    const coord = finalized[charId];
     if (!coord) continue;
-    const tile = getTile(puzzle, coord.row, coord.col);
-    if (!tile || tile.blocked) {
-      hasBlockedTile = true;
+    const square = getSquare(caseDef, coord.row, coord.col);
+    if (!square || square.blocked) {
+      hasBlockedSquare = true;
     }
     if (usedRows.has(coord.row) || usedCols.has(coord.col)) {
       hasRowColConflict = true;
@@ -147,11 +151,11 @@ export function validatePlacements(
     usedCols.add(coord.col);
   }
 
-  if (!isComplete || hasRowColConflict || hasBlockedTile) {
+  if (!isComplete || hasRowColConflict || hasBlockedSquare) {
     return {
       isComplete,
       isValid: false,
-      killerId: null,
+      murdererId: null,
       victimId: victim.id,
       hasRowColConflict,
       violatedClueIds: [],
@@ -159,23 +163,23 @@ export function validatePlacements(
     };
   }
 
-  const fullPlacements = placements as PlacementMap;
-  const ctx = buildClueContext(puzzle, fullPlacements);
+  const fullFinalized = finalized as FinalizedMap;
+  const ctx = buildClueContext(caseDef, fullFinalized);
   const violatedClueIds: CharacterId[] = [];
 
-  for (const character of puzzle.characters) {
+  for (const character of caseDef.characters) {
     if (!character.check(ctx)) {
       violatedClueIds.push(character.id);
     }
   }
 
-  const killerId = findKiller(puzzle, fullPlacements);
-  const murderRuleSatisfied = killerId != null;
+  const murdererId = findMurderer(caseDef, fullFinalized);
+  const murderRuleSatisfied = murdererId != null;
 
   return {
     isComplete: true,
     isValid: violatedClueIds.length === 0 && murderRuleSatisfied,
-    killerId,
+    murdererId,
     victimId: victim.id,
     hasRowColConflict: false,
     violatedClueIds,
@@ -188,11 +192,11 @@ export interface ConflictSet {
   cols: Set<number>;
 }
 
-export function getRowColConflicts(placements: Partial<PlacementMap>): ConflictSet {
+export function getRowColConflicts(finalized: Partial<FinalizedMap>): ConflictSet {
   const rowCounts = new Map<number, number>();
   const colCounts = new Map<number, number>();
 
-  for (const coord of Object.values(placements)) {
+  for (const coord of Object.values(finalized)) {
     if (!coord) continue;
     rowCounts.set(coord.row, (rowCounts.get(coord.row) ?? 0) + 1);
     colCounts.set(coord.col, (colCounts.get(coord.col) ?? 0) + 1);
@@ -215,70 +219,70 @@ export interface SolveOptions {
 }
 
 export interface SolvedAssignment {
-  placements: PlacementMap;
-  killerId: CharacterId;
+  finalized: FinalizedMap;
+  murdererId: CharacterId;
   victimId: CharacterId;
 }
 
-export function solvePuzzle(
-  puzzle: PuzzleDef,
+export function solveCase(
+  caseDef: CaseDef,
   options: SolveOptions = {},
 ): SolvedAssignment[] {
   const { maxSolutions = 10, skipClueForId } = options;
-  const victim = getVictim(puzzle);
+  const victim = getVictim(caseDef);
 
-  const candidatesByChar = puzzle.characters.map((character) => {
-    const tiles = puzzle.tiles.filter((tile) => {
-      if (tile.blocked) return false;
-      if (character.id !== skipClueForId && character.tileFilter) {
-        return character.tileFilter(tile, puzzle);
+  const candidatesByChar = caseDef.characters.map((character) => {
+    const squares = caseDef.squares.filter((square) => {
+      if (square.blocked) return false;
+      if (character.id !== skipClueForId && character.squareFilter) {
+        return character.squareFilter(square, caseDef);
       }
       return true;
     });
-    return { character, tiles };
+    return { character, squares };
   });
 
   // Sort most constrained characters first for fast backtracking
-  candidatesByChar.sort((a, b) => a.tiles.length - b.tiles.length);
+  candidatesByChar.sort((a, b) => a.squares.length - b.squares.length);
 
-  const usedRows = new Array<boolean>(puzzle.size).fill(false);
-  const usedCols = new Array<boolean>(puzzle.size).fill(false);
-  const current: PlacementMap = {};
+  const usedRows = new Array<boolean>(caseDef.size).fill(false);
+  const usedCols = new Array<boolean>(caseDef.size).fill(false);
+  const current: FinalizedMap = {};
   const solutions: SolvedAssignment[] = [];
 
   function backtrack(idx: number) {
     if (solutions.length >= maxSolutions) return;
 
     if (idx === candidatesByChar.length) {
-      const ctx = buildClueContext(puzzle, current);
-      const killerId = findKiller(puzzle, current);
-      if (killerId == null) return;
+      const ctx = buildClueContext(caseDef, current);
+      const murdererId = findMurderer(caseDef, current);
+      if (murdererId == null) return;
 
-      for (const character of puzzle.characters) {
+      for (const character of caseDef.characters) {
         if (character.id === skipClueForId) continue;
         if (!character.check(ctx)) return;
       }
 
       solutions.push({
-        placements: { ...current },
-        killerId,
+        finalized: { ...current },
+        murdererId,
         victimId: victim.id,
       });
       return;
     }
 
-    const { character, tiles } = candidatesByChar[idx];
-    for (const tile of tiles) {
-      if (usedRows[tile.row] || usedCols[tile.col]) continue;
-      usedRows[tile.row] = true;
-      usedCols[tile.col] = true;
-      current[character.id] = { row: tile.row, col: tile.col };
+    const { character, squares } = candidatesByChar[idx];
+    for (const square of squares) {
+      if (usedRows[square.row] || usedCols[square.col]) continue;
+      usedRows[square.row] = true;
+      usedCols[square.col] = true;
+      current[character.id] = { row: square.row, col: square.col };
 
       backtrack(idx + 1);
 
       delete current[character.id];
-      usedRows[tile.row] = false;
-      usedCols[tile.col] = false;
+      usedRows[square.row] = false;
+      usedCols[square.col] = false;
     }
   }
 
@@ -302,14 +306,14 @@ export function getCharacterClueText(character: {
 }
 
 export function getClueHighlights(
-  puzzle: PuzzleDef,
+  caseDef: CaseDef,
   characterId: CharacterId,
 ): ClueHighlights {
   const candidateKeys = new Set<string>();
   const landmarkKeys = new Set<string>();
   const roomIds = new Set<RoomId>();
 
-  const character = puzzle.characters.find((c) => c.id === characterId);
+  const character = caseDef.characters.find((c) => c.id === characterId);
   if (!character) {
     return { candidateKeys, landmarkKeys, roomIds };
   }
@@ -318,16 +322,16 @@ export function getClueHighlights(
     roomIds.add(roomId);
   }
 
-  const landmarkFeatures = new Set(character.landmarkFeatures ?? []);
+  const landmarkObjects = new Set(character.landmarkObjects ?? []);
 
-  for (const tile of puzzle.tiles) {
-    const key = coordKey(tile.row, tile.col);
+  for (const square of caseDef.squares) {
+    const key = coordKey(square.row, square.col);
 
-    if (tile.feature && landmarkFeatures.has(tile.feature)) {
+    if (square.object && landmarkObjects.has(square.object)) {
       landmarkKeys.add(key);
     }
 
-    if (!tile.blocked && character.tileFilter?.(tile, puzzle)) {
+    if (!square.blocked && character.squareFilter?.(square, caseDef)) {
       candidateKeys.add(key);
     }
   }

@@ -1,7 +1,7 @@
 import indoorsSheetUrl from '../assets/kenney/roguelikeIndoor_transparent.png';
 import dungeonSheetUrl from '../assets/kenney/roguelikeDungeon_transparent.png';
-import type { PuzzleDef, RoomId, TileDef, TileFeature } from '../game/types';
-import { getTile } from '../game/solver';
+import type { CaseDef, ObjectType, RoomId, SquareDef } from '../game/types';
+import { getSquare } from '../game/solver';
 
 export type SheetId = 'indoors' | 'dungeon';
 
@@ -9,7 +9,7 @@ export interface SheetMeta {
   url: string;
   width: number;
   height: number;
-  tileSize: number;
+  spriteSize: number;
   stride: number;
 }
 
@@ -24,19 +24,19 @@ export const SHEETS: Record<SheetId, SheetMeta> = {
     url: indoorsSheetUrl,
     width: 458,
     height: 305,
-    tileSize: 16,
+    spriteSize: 16,
     stride: 17,
   },
   dungeon: {
     url: dungeonSheetUrl,
     width: 492,
     height: 305,
-    tileSize: 16,
+    spriteSize: 16,
     stride: 17,
   },
 };
 
-export const FEATURE_LABELS: Record<TileFeature, string> = {
+export const OBJECT_LABELS: Record<ObjectType, string> = {
   chair: 'Chair',
   rug: 'Rug',
   fireplace: 'Fireplace',
@@ -87,12 +87,11 @@ function spriteKey(ref: SpriteRef): string {
   return `${ref.sheet}:${ref.col},${ref.row}`;
 }
 
-export function getRoomFloorSprites(puzzle: PuzzleDef): Record<RoomId, SpriteRef> {
+export function getRoomFloorSprites(caseDef: CaseDef): Record<RoomId, SpriteRef> {
   const result: Record<RoomId, SpriteRef> = {};
   const used = new Set<string>();
 
-  // First pass: assign unique preferred textures
-  for (const room of puzzle.rooms) {
+  for (const room of caseDef.rooms) {
     const preferred = PREFERRED_FLOOR_BY_ROOM_ID[room.id];
     if (preferred && !used.has(spriteKey(preferred))) {
       result[room.id] = preferred;
@@ -100,8 +99,7 @@ export function getRoomFloorSprites(puzzle: PuzzleDef): Record<RoomId, SpriteRef
     }
   }
 
-  // Second pass: assign remaining unused textures so every room in a case looks distinct
-  for (const room of puzzle.rooms) {
+  for (const room of caseDef.rooms) {
     if (result[room.id]) continue;
     const available = FLOOR_PALETTE.find((ref) => !used.has(spriteKey(ref)));
     const chosen = available ?? FLOOR_PALETTE[0];
@@ -112,7 +110,7 @@ export function getRoomFloorSprites(puzzle: PuzzleDef): Record<RoomId, SpriteRef
   return result;
 }
 
-const FEATURE_SPRITES: Record<TileFeature, SpriteRef> = {
+const OBJECT_SPRITES: Record<ObjectType, SpriteRef> = {
   chair: { sheet: 'indoors', col: 0, row: 2 },
   rug: { sheet: 'indoors', col: 17, row: 15 },
   desk: { sheet: 'indoors', col: 2, row: 15 },
@@ -127,7 +125,7 @@ const FEATURE_SPRITES: Record<TileFeature, SpriteRef> = {
 };
 
 const CONNECTED_HORIZONTAL_SPRITES: Partial<
-  Record<TileFeature, { left: SpriteRef; right: SpriteRef }>
+  Record<ObjectType, { left: SpriteRef; right: SpriteRef }>
 > = {
   table: {
     left: { sheet: 'indoors', col: 3, row: 9 },
@@ -139,29 +137,29 @@ const CONNECTED_HORIZONTAL_SPRITES: Partial<
   },
 };
 
-export function getTileFeatureSprite(puzzle: PuzzleDef, tile: TileDef): SpriteRef | null {
-  if (!tile.feature) return null;
+export function getSquareObjectSprite(caseDef: CaseDef, square: SquareDef): SpriteRef | null {
+  if (!square.object) return null;
 
-  const pair = CONNECTED_HORIZONTAL_SPRITES[tile.feature];
+  const pair = CONNECTED_HORIZONTAL_SPRITES[square.object];
   if (pair) {
-    const left = getTile(puzzle, tile.row, tile.col - 1);
-    const right = getTile(puzzle, tile.row, tile.col + 1);
-    const hasRight = right?.feature === tile.feature && right.roomId === tile.roomId;
-    const hasLeft = left?.feature === tile.feature && left.roomId === tile.roomId;
+    const left = getSquare(caseDef, square.row, square.col - 1);
+    const right = getSquare(caseDef, square.row, square.col + 1);
+    const hasRight = right?.object === square.object && right.roomId === square.roomId;
+    const hasLeft = left?.object === square.object && left.roomId === square.roomId;
 
     if (hasRight && !hasLeft) return pair.left;
     if (hasLeft && !hasRight) return pair.right;
   }
 
-  return FEATURE_SPRITES[tile.feature];
+  return OBJECT_SPRITES[square.object];
 }
 
-export function isConnectedFixtureEdge(
-  puzzle: PuzzleDef,
-  tile: TileDef,
+export function isConnectedObjectEdge(
+  caseDef: CaseDef,
+  square: SquareDef,
   side: 'left' | 'right',
 ): boolean {
-  if (!tile.feature || !(tile.feature in CONNECTED_HORIZONTAL_SPRITES)) return false;
-  const neighbor = getTile(puzzle, tile.row, side === 'left' ? tile.col - 1 : tile.col + 1);
-  return Boolean(neighbor && neighbor.feature === tile.feature && neighbor.roomId === tile.roomId);
+  if (!square.object || !(square.object in CONNECTED_HORIZONTAL_SPRITES)) return false;
+  const neighbor = getSquare(caseDef, square.row, side === 'left' ? square.col - 1 : square.col + 1);
+  return Boolean(neighbor && neighbor.object === square.object && neighbor.roomId === square.roomId);
 }

@@ -258,13 +258,13 @@
   gap: 8px;
 }
 
-.placed-counter {
+.finalized-counter {
   font-size: 0.84rem;
   color: var(--ink-secondary);
   margin-right: 4px;
 }
 
-.placed-counter strong {
+.finalized-counter strong {
   color: var(--ink-primary);
 }
 
@@ -313,7 +313,7 @@
   border-color: #982622;
 }
 
-/* Crime Scene Board */
+/* Board */
 .board-frame {
   background: var(--bg-surface);
   border: 1px solid var(--border-hairline);
@@ -323,10 +323,10 @@
   user-select: none;
 }
 
-.board-grid {
+.board-squares {
   display: grid;
-  grid-template-columns: repeat(var(--grid-size), minmax(0, 1fr));
-  grid-template-rows: repeat(var(--grid-size), minmax(0, 1fr));
+  grid-template-columns: repeat(var(--board-size), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--board-size), minmax(0, 1fr));
   width: 100%;
   aspect-ratio: 1 / 1;
   border: 2px solid var(--wall-color);
@@ -347,7 +347,7 @@
   image-rendering: crisp-edges;
 }
 
-.tile {
+.square {
   position: relative;
   display: flex;
   align-items: center;
@@ -367,22 +367,22 @@
   touch-action: none;
 }
 
-.tile.seam-left-none {
+.square.seam-left-none {
   border-left: none;
 }
 
-.tile.seam-right-none {
+.square.seam-right-none {
   border-right: none;
 }
 
-.tile-floor-layer {
+.square-floor-layer {
   position: absolute;
   inset: 0;
   z-index: 0;
   pointer-events: none;
 }
 
-.tile-floor-layer::after {
+.square-floor-layer::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -390,16 +390,16 @@
   pointer-events: none;
 }
 
-.tile.is-blocked .tile-floor-layer::after {
+.square.is-blocked .square-floor-layer::after {
   background: rgba(31, 29, 26, 0.14);
 }
 
-.tile-floor-texture {
+.square-floor-texture {
   width: 100%;
   height: 100%;
 }
 
-.tile::after {
+.square::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -408,73 +408,73 @@
   transition: background-color 140ms ease, box-shadow 140ms ease;
 }
 
-.tile:hover:not(:disabled):not(.is-add-locked) {
+.square:hover:not(:disabled):not(.is-add-locked) {
   filter: brightness(1.04);
 }
 
-.tile.is-add-locked {
+.square.is-add-locked {
   cursor: not-allowed;
 }
 
-.tile:focus-visible {
+.square:focus-visible {
   outline: 2px solid var(--accent-primary);
   outline-offset: -2px;
   z-index: 4;
 }
 
-.tile.wall-top {
+.square.wall-top {
   border-top: 3px solid var(--wall-color);
 }
 
-.tile.wall-right {
+.square.wall-right {
   border-right: 3px solid var(--wall-color);
 }
 
-.tile.wall-bottom {
+.square.wall-bottom {
   border-bottom: 3px solid var(--wall-color);
 }
 
-.tile.wall-left {
+.square.wall-left {
   border-left: 3px solid var(--wall-color);
 }
 
-.tile.is-blocked {
+.square.is-blocked {
   cursor: not-allowed;
 }
 
-.tile.is-conflict-line::after {
+.square.is-conflict-line::after {
   background-color: rgba(181, 49, 44, 0.18);
 }
 
-.tile.is-conflict::after {
+.square.is-conflict::after {
   background-color: rgba(181, 49, 44, 0.22);
   box-shadow: inset 0 0 0 3px rgba(181, 49, 44, 0.9);
 }
 
-.tile.is-solved-killer::after {
+.square.is-solved-murderer::after {
   box-shadow: inset 0 0 0 3px var(--accent-danger);
 }
 
-.tile.is-solved-victim::after {
+.square.is-solved-victim::after {
   box-shadow: inset 0 0 0 3px var(--accent-success);
 }
 
 /* Clue Highlighting (Always Blue Tint) */
-.tile.is-clue-room::after {
+.square.is-clue-room::after {
   background-color: color-mix(in srgb, var(--highlight-color) 16%, transparent);
 }
 
-.tile.is-clue-candidate::after {
+.square.is-clue-candidate::after {
   background-color: color-mix(in srgb, var(--highlight-color) 28%, transparent);
   box-shadow: inset 0 0 0 3px var(--highlight-color);
 }
 
-.tile.is-clue-landmark::after {
+.square.is-clue-landmark::after {
   background-color: color-mix(in srgb, var(--highlight-color) 22%, transparent);
   box-shadow: inset 0 0 0 3px var(--highlight-color);
 }
 
-.tile-room-label {
+.square-room-label {
   position: absolute;
   top: 4px;
   left: 4px;
@@ -493,8 +493,8 @@
   z-index: 2;
 }
 
-/* Fixtures (blocked) & Floor features (standable) */
-.tile-fixture {
+/* Blocked & Standable Objects */
+.square-blocked-object {
   position: relative;
   z-index: 1;
   display: flex;
@@ -506,13 +506,13 @@
   filter: drop-shadow(0 2px 2px rgba(31, 29, 26, 0.25));
 }
 
-.tile-fixture-table,
-.tile-fixture-piano {
+.square-blocked-object-table,
+.square-blocked-object-piano {
   width: 100%;
   height: 92%;
 }
 
-.tile-fixture-fountain {
+.square-blocked-object-fountain {
   width: 90%;
   height: 90%;
   border-radius: 4px;
@@ -520,12 +520,12 @@
   box-shadow: 0 0 0 1.5px rgba(31, 29, 26, 0.28);
 }
 
-.tile-fixture-sprite {
+.square-object-sprite {
   width: 100%;
   height: 100%;
 }
 
-.tile-floor-feature {
+.square-standable-object {
   position: absolute;
   inset: 0;
   z-index: 1;
@@ -536,20 +536,20 @@
   transition: all 140ms ease;
 }
 
-.tile-floor-feature .tile-feature-sprite {
+.square-standable-object .square-object-sprite {
   width: 70%;
   height: 70%;
   filter: drop-shadow(0 1px 2px rgba(31, 29, 26, 0.22));
 }
 
-.tile-floor-feature-rug .tile-feature-sprite {
+.square-standable-object-rug .square-object-sprite {
   width: 82%;
   height: 76%;
   border-radius: 2px;
   filter: drop-shadow(0 1px 1px rgba(31, 29, 26, 0.18));
 }
 
-/* Character Token (Big outlined initial, no background) */
+/* Finalized Character Token (Big outlined initial, no background) */
 .token {
   position: relative;
   z-index: 2;
@@ -616,7 +616,7 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.32);
 }
 
-.token-badge-killer {
+.token-badge-murderer {
   background: var(--accent-danger);
 }
 
@@ -624,8 +624,8 @@
   background: var(--accent-success);
 }
 
-/* Elimination Mark & Notes */
-.tile.is-ripple-eliminating::before {
+/* Cross-out Mark & Notes */
+.square.is-ripple-crossing-out::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -647,7 +647,7 @@
   }
 }
 
-.tile-x-mark {
+.square-x-mark {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -656,19 +656,19 @@
   pointer-events: none;
 }
 
-.tile-x-halo line {
+.square-x-halo line {
   stroke: rgba(255, 253, 248, 0.72);
   stroke-width: 10;
   stroke-linecap: round;
 }
 
-.tile-x-stroke line {
+.square-x-stroke line {
   stroke: rgba(31, 29, 26, 0.58);
   stroke-width: 5.5;
   stroke-linecap: round;
 }
 
-.tile-x-mark.is-animated {
+.square-x-mark.is-animated {
   animation: x-pop 240ms cubic-bezier(0.22, 1.3, 0.36, 1) var(--ripple-delay, 0ms) both;
 }
 
@@ -687,7 +687,7 @@
   }
 }
 
-.tile-notes {
+.square-notes {
   position: relative;
   z-index: 4;
   display: grid;
@@ -700,7 +700,7 @@
   pointer-events: none;
 }
 
-.tile-note-item {
+.square-note-item {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -718,11 +718,11 @@
     box-shadow 120ms ease;
 }
 
-.tile-note-item.is-visible {
+.square-note-item.is-visible {
   opacity: 1;
 }
 
-.tile-note-item.is-note-highlighted {
+.square-note-item.is-note-highlighted {
   background: var(--char-color);
   color: #fff;
   transform: scale(1.1);
@@ -776,8 +776,8 @@
   }
 }
 
-/* Suspect Panel */
-.suspect-panel {
+/* Character Panel */
+.character-panel {
   background: var(--bg-surface);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-lg);
@@ -804,14 +804,14 @@
   color: var(--ink-muted);
 }
 
-.suspect-list {
+.character-list {
   list-style: none;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.suspect-card {
+.character-card {
   display: flex;
   align-items: stretch;
   border-radius: var(--radius-md);
@@ -820,32 +820,32 @@
   transition: border-color 120ms ease, background-color 120ms ease, opacity 120ms ease;
 }
 
-.suspect-card:hover:not(.is-placed) {
+.character-card:hover:not(.is-finalized) {
   border-color: var(--border-medium);
 }
 
-.suspect-card.is-placed:not(.is-solved-killer):not(.is-solved-victim) {
+.character-card.is-finalized:not(.is-solved-murderer):not(.is-solved-victim) {
   opacity: 0.58;
   background: var(--bg-subtle);
 }
 
-.suspect-card.is-selected {
+.character-card.is-selected {
   border-color: var(--char-color);
   background: var(--bg-surface);
   box-shadow: 0 0 0 1px var(--char-color);
 }
 
-.suspect-card.is-solved-killer {
+.character-card.is-solved-murderer {
   border-color: var(--accent-danger);
   background: #fdf4f3;
 }
 
-.suspect-card.is-solved-victim {
+.character-card.is-solved-victim {
   border-color: var(--accent-success);
   background: var(--accent-success-soft);
 }
 
-.suspect-main {
+.character-main {
   flex: 1;
   display: flex;
   align-items: flex-start;
@@ -856,17 +856,17 @@
   min-width: 0;
 }
 
-.suspect-main:disabled {
+.character-main:disabled {
   cursor: not-allowed;
 }
 
-.suspect-main:focus-visible {
+.character-main:focus-visible {
   outline: 2px solid var(--accent-primary);
   outline-offset: -2px;
   border-radius: var(--radius-md);
 }
 
-.suspect-avatar {
+.character-avatar {
   flex-shrink: 0;
   width: 32px;
   height: 32px;
@@ -881,16 +881,16 @@
   margin-top: 2px;
 }
 
-.suspect-card.is-victim .suspect-avatar {
+.character-card.is-victim .character-avatar {
   border-radius: 50%;
 }
 
-.suspect-info {
+.character-info {
   flex: 1;
   min-width: 0;
 }
 
-.suspect-name-row {
+.character-name-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -898,7 +898,7 @@
   margin-bottom: 3px;
 }
 
-.suspect-name {
+.character-name {
   font-weight: 700;
   font-size: 0.94rem;
   color: var(--ink-primary);
@@ -938,7 +938,7 @@
   color: #8f221e;
 }
 
-.role-pill-killer {
+.role-pill-murderer {
   background: var(--accent-danger);
   color: #fff;
 }
@@ -953,7 +953,7 @@
   color: var(--ink-secondary);
 }
 
-.suspect-clue {
+.character-clue {
   font-size: 0.86rem;
   color: var(--ink-secondary);
   line-height: 1.38;
@@ -1104,8 +1104,8 @@
   width: 96px;
   height: 96px;
   display: grid;
-  grid-template-columns: repeat(var(--grid-size), minmax(0, 1fr));
-  grid-template-rows: repeat(var(--grid-size), minmax(0, 1fr));
+  grid-template-columns: repeat(var(--board-size), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--board-size), minmax(0, 1fr));
   border: 1.5px solid var(--wall-color);
   border-radius: 4px;
   overflow: hidden;
@@ -1113,14 +1113,14 @@
   box-shadow: 0 2px 6px rgba(31, 29, 26, 0.12);
 }
 
-.mini-tile {
+.mini-square {
   position: relative;
   width: 100%;
   height: 100%;
   overflow: hidden;
 }
 
-.mini-tile-sprite {
+.mini-square-sprite {
   width: 100%;
   height: 100%;
 }

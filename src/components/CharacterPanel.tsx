@@ -2,12 +2,12 @@ import { For, Show } from 'solid-js';
 import type { CharacterDef, CharacterId, Gender } from '../game/types';
 import { getCharacterClueText } from '../game/solver';
 
-interface SuspectPanelProps {
+interface CharacterPanelProps {
   characters: CharacterDef[];
   characterColors: Record<CharacterId, string>;
   selectedCharId: CharacterId | null;
-  placedRooms: Partial<Record<CharacterId, string>>;
-  solvedKillerId: CharacterId | null;
+  finalizedRooms: Partial<Record<CharacterId, string>>;
+  solvedMurdererId: CharacterId | null;
   solvedVictimId: CharacterId | null;
   onSelectCharacter: (id: CharacterId) => void;
   onHoverCharacter: (id: CharacterId | null) => void;
@@ -49,67 +49,68 @@ function GenderBadge(props: { gender: Gender }) {
   );
 }
 
-export function SuspectPanel(props: SuspectPanelProps) {
+export function CharacterPanel(props: CharacterPanelProps) {
   return (
-    <section class="suspect-panel" aria-label="Suspects and clues">
+    <section class="character-panel" aria-label="Characters and clues">
       <div class="panel-header">
-        <h2 class="panel-title">Guests &amp; Clues</h2>
-        <span class="panel-subtitle">Tap tile to note · hold to finalize</span>
+        <h2 class="panel-title">Characters &amp; Clues</h2>
+        <span class="panel-subtitle">Tap square to note · hold to finalize</span>
       </div>
 
-      <ul class="suspect-list">
+      <ul class="character-list">
         <For each={props.characters}>
           {(ch) => {
-            const roomName = () => props.placedRooms[ch.id];
+            const roomName = () => props.finalizedRooms[ch.id];
+            const isFinalized = () => Boolean(roomName());
             const isSelected = () => props.selectedCharId === ch.id;
-            const isSolvedKiller = () => props.solvedKillerId === ch.id;
+            const isSolvedMurderer = () => props.solvedMurdererId === ch.id;
             const isSolvedVictim = () => props.solvedVictimId === ch.id;
 
             return (
               <li
-                class="suspect-card"
+                class="character-card"
                 classList={{
                   'is-selected': isSelected(),
-                  'is-placed': Boolean(roomName()),
+                  'is-finalized': isFinalized(),
                   'is-victim': ch.role === 'victim',
-                  'is-solved-killer': isSolvedKiller(),
+                  'is-solved-murderer': isSolvedMurderer(),
                   'is-solved-victim': isSolvedVictim(),
                 }}
                 style={{ '--char-color': props.characterColors[ch.id] }}
               >
                 <button
                   type="button"
-                  class="suspect-main"
-                  disabled={Boolean(roomName())}
+                  class="character-main"
+                  disabled={isFinalized()}
                   aria-pressed={isSelected()}
                   onClick={() => props.onSelectCharacter(ch.id)}
                   onMouseEnter={() => {
-                    if (!roomName()) props.onHoverCharacter(ch.id);
+                    if (!isFinalized()) props.onHoverCharacter(ch.id);
                   }}
                   onMouseLeave={() => props.onHoverCharacter(null)}
                   onFocus={() => {
-                    if (!roomName()) props.onHoverCharacter(ch.id);
+                    if (!isFinalized()) props.onHoverCharacter(ch.id);
                   }}
                   onBlur={() => props.onHoverCharacter(null)}
                 >
-                  <div class="suspect-avatar" aria-hidden="true">
+                  <div class="character-avatar" aria-hidden="true">
                     {ch.initial}
                   </div>
-                  <div class="suspect-info">
-                    <div class="suspect-name-row">
-                      <span class="suspect-name">{ch.name}</span>
+                  <div class="character-info">
+                    <div class="character-name-row">
+                      <span class="character-name">{ch.name}</span>
                       <GenderBadge gender={ch.gender} />
                       <Show when={ch.role === 'victim'}>
                         <span class="role-pill role-pill-victim">Victim</span>
                       </Show>
-                      <Show when={isSolvedKiller()}>
-                        <span class="role-pill role-pill-killer">Killer</span>
+                      <Show when={isSolvedMurderer()}>
+                        <span class="role-pill role-pill-murderer">Murderer</span>
                       </Show>
                       <Show when={roomName()}>
                         {(name) => <span class="room-pill">{name()}</span>}
                       </Show>
                     </div>
-                    <p class="suspect-clue">{getCharacterClueText(ch)}</p>
+                    <p class="character-clue">{getCharacterClueText(ch)}</p>
                   </div>
                 </button>
               </li>
