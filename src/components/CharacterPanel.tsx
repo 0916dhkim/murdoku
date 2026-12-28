@@ -1,9 +1,10 @@
 import { For, Show } from 'solid-js';
-import type { CharacterDef, CharacterId, Gender } from '../game/types';
+import type { CharacterDef, CharacterId, Gender, GeneralClueDef } from '../game/types';
 import { getCharacterClueText } from '../game/solver';
 
 interface CharacterPanelProps {
   characters: CharacterDef[];
+  generalClues?: GeneralClueDef[];
   characterColors: Record<CharacterId, string>;
   selectedCharId: CharacterId | null;
   finalizedRooms: Partial<Record<CharacterId, string>>;
@@ -56,6 +57,17 @@ export function CharacterPanel(props: CharacterPanelProps) {
         <h2 class="panel-title">Characters &amp; Clues</h2>
         <span class="panel-subtitle">Tap square to note · hold to finalize</span>
       </div>
+
+      <Show when={props.generalClues && props.generalClues.length > 0}>
+        <div class="general-clues" aria-label="General clues">
+          <div class="general-clues-title">General Clues</div>
+          <ul class="general-clues-list">
+            <For each={props.generalClues}>
+              {(clue) => <li class="general-clue-item">{clue.text}</li>}
+            </For>
+          </ul>
+        </div>
+      </Show>
 
       <ul class="character-list">
         <For each={props.characters}>

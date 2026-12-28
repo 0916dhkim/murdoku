@@ -16,7 +16,8 @@ Use these canonical terms consistently across documentation, game logic, UI copy
 | **Suspect** | A character whose role is `'suspect'` (everyone except the victim). |
 | **Victim** | The murdered character (`role: 'victim'`, initial `V`). |
 | **Murderer** | The single suspect who ends up alone in the same room as the victim. |
-| **Clue** | The rule statement belonging to a character. Every clue must be true in the solution. |
+| **Clue** | A rule statement belonging to a character. Every clue must be true in the solution. |
+| **General Clue** | A board-wide rule statement that applies to the entire case rather than a single character. |
 
 ## Player Actions & States
 

@@ -370,6 +370,7 @@ export function CasePage(props: CasePageProps) {
 
         <CharacterPanel
           characters={caseDef.characters}
+          generalClues={caseDef.generalClues}
           characterColors={characterColors}
           selectedCharId={selectedCharId()}
           finalizedRooms={finalizedRooms()}

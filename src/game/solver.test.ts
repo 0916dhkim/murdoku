@@ -83,7 +83,7 @@ describe.each(ALL_CASES)('Case #$number: $title ($size×$size)', (caseDef) => {
     expect(incomplete.isValid).toBe(false);
   });
 
-  it('uses every character clue (removing any single clue allows multiple solutions)', () => {
+  it('uses every clue (removing any single character or general clue allows multiple solutions)', () => {
     for (const character of caseDef.characters) {
       const isMinimalVictim = character.role === 'victim' && !character.squareFilter;
       const solutions = solveCase(caseDef, {
@@ -94,6 +94,17 @@ describe.each(ALL_CASES)('Case #$number: $title ($size×$size)', (caseDef) => {
       expect(
         solutions.length,
         `Clue for ${character.name} in ${caseDef.id} appears redundant`,
+      ).toBeGreaterThan(1);
+    }
+
+    for (const generalClue of caseDef.generalClues ?? []) {
+      const solutions = solveCase(caseDef, {
+        maxSolutions: 5,
+        skipGeneralClueId: generalClue.id,
+      });
+      expect(
+        solutions.length,
+        `General clue "${generalClue.id}" in ${caseDef.id} appears redundant`,
       ).toBeGreaterThan(1);
     }
   });

@@ -102,6 +102,12 @@ export interface ClueHighlights {
   roomIds: Set<RoomId>;
 }
 
+export interface GeneralClueDef {
+  id: string;
+  text: string;
+  check: (ctx: ClueContext) => boolean;
+}
+
 export interface CaseDef {
   id: string;
   number: number;
@@ -112,6 +118,7 @@ export interface CaseDef {
   rooms: RoomDef[];
   squares: SquareDef[];
   characters: CharacterDef[];
+  generalClues?: GeneralClueDef[];
   /**
    * Verified ground-truth solution. Checked by unit tests against the solver.
    */

@@ -273,6 +273,7 @@ export interface ValidationResult {
   victimId: CharacterId;
   hasRowColConflict: boolean;
   violatedClueIds: CharacterId[];
+  violatedGeneralClueIds: string[];
   murderRuleSatisfied: boolean;
 }
 
@@ -311,6 +312,7 @@ export function validateFinalized(
       victimId: victim.id,
       hasRowColConflict,
       violatedClueIds: [],
+      violatedGeneralClueIds: [],
       murderRuleSatisfied: false,
     };
   }
@@ -318,10 +320,17 @@ export function validateFinalized(
   const fullFinalized = finalized as FinalizedMap;
   const ctx = buildClueContext(caseDef, fullFinalized);
   const violatedClueIds: CharacterId[] = [];
+  const violatedGeneralClueIds: string[] = [];
 
   for (const character of caseDef.characters) {
     if (!character.check(ctx)) {
       violatedClueIds.push(character.id);
+    }
+  }
+
+  for (const generalClue of caseDef.generalClues ?? []) {
+    if (!generalClue.check(ctx)) {
+      violatedGeneralClueIds.push(generalClue.id);
     }
   }
 
@@ -330,11 +339,15 @@ export function validateFinalized(
 
   return {
     isComplete: true,
-    isValid: violatedClueIds.length === 0 && murderRuleSatisfied,
+    isValid:
+      violatedClueIds.length === 0 &&
+      violatedGeneralClueIds.length === 0 &&
+      murderRuleSatisfied,
     murdererId,
     victimId: victim.id,
     hasRowColConflict: false,
     violatedClueIds,
+    violatedGeneralClueIds,
     murderRuleSatisfied,
   };
 }
@@ -368,6 +381,7 @@ export function getRowColConflicts(finalized: Partial<FinalizedMap>): ConflictSe
 export interface SolveOptions {
   maxSolutions?: number;
   skipClueForId?: CharacterId;
+  skipGeneralClueId?: string;
   skipMurderRule?: boolean;
 }
 
@@ -381,7 +395,12 @@ export function solveCase(
   caseDef: CaseDef,
   options: SolveOptions = {},
 ): SolvedAssignment[] {
-  const { maxSolutions = 10, skipClueForId, skipMurderRule = false } = options;
+  const {
+    maxSolutions = 10,
+    skipClueForId,
+    skipGeneralClueId,
+    skipMurderRule = false,
+  } = options;
   const victim = getVictim(caseDef);
 
   const candidatesByChar = caseDef.characters.map((character) => {
@@ -414,6 +433,11 @@ export function solveCase(
       for (const character of caseDef.characters) {
         if (character.id === skipClueForId) continue;
         if (!character.check(ctx)) return;
+      }
+
+      for (const generalClue of caseDef.generalClues ?? []) {
+        if (generalClue.id === skipGeneralClueId) continue;
+        if (!generalClue.check(ctx)) return;
       }
 
       solutions.push({

@@ -13,11 +13,11 @@ const rooms: RoomDef[] = [
 const roomLayout: RoomId[][] = [
   ['parlor', 'parlor', 'parlor', 'archive', 'archive', 'archive', 'kitchen'],
   ['parlor', 'parlor', 'parlor', 'archive', 'archive', 'archive', 'kitchen'],
-  ['parlor', 'parlor', 'parlor', 'gallery', 'gallery', 'kitchen', 'kitchen'],
+  ['conservatory', 'parlor', 'parlor', 'gallery', 'gallery', 'kitchen', 'kitchen'],
   ['conservatory', 'conservatory', 'gallery', 'gallery', 'gallery', 'kitchen', 'kitchen'],
+  ['conservatory', 'conservatory', 'gallery', 'gallery', 'study', 'study', 'study'],
   ['conservatory', 'conservatory', 'gallery', 'gallery', 'gallery', 'study', 'study'],
-  ['conservatory', 'conservatory', 'gallery', 'gallery', 'gallery', 'study', 'study'],
-  ['conservatory', 'conservatory', 'conservatory', 'study', 'study', 'study', 'study'],
+  ['conservatory', 'conservatory', 'study', 'study', 'study', 'study', 'study'],
 ];
 
 const objectMap: Record<string, { object: ObjectType; blocked?: boolean }> = {
@@ -25,7 +25,6 @@ const objectMap: Record<string, { object: ObjectType; blocked?: boolean }> = {
   '0,1': { object: 'piano', blocked: true },
   '0,2': { object: 'piano', blocked: true },
   '1,0': { object: 'chair' },
-  '2,0': { object: 'rug' },
   '2,2': { object: 'chair' },
   // Archive
   '0,5': { object: 'chair' },
@@ -38,13 +37,14 @@ const objectMap: Record<string, { object: ObjectType; blocked?: boolean }> = {
   '2,6': { object: 'chair' },
   '3,5': { object: 'rug' },
   // Conservatory
+  '2,0': { object: 'rug' },
   '3,0': { object: 'rug' },
   '4,0': { object: 'rug' },
   '4,1': { object: 'plant', blocked: true },
   '5,0': { object: 'chair' },
-  '5,1': { object: 'fountain', blocked: true },
+  '5,1': { object: 'chair' },
+  '6,0': { object: 'fountain', blocked: true },
   '6,1': { object: 'rug' },
-  '6,2': { object: 'chair' },
   // Gallery
   '2,3': { object: 'candelabra', blocked: true },
   '3,2': { object: 'chair' },
@@ -53,10 +53,10 @@ const objectMap: Record<string, { object: ObjectType; blocked?: boolean }> = {
   '5,2': { object: 'rug' },
   // Study
   '4,6': { object: 'desk', blocked: true },
-  '5,6': { object: 'fireplace', blocked: true },
+  '6,2': { object: 'chair' },
   '6,3': { object: 'chair' },
   '6,4': { object: 'chair' },
-  '6,6': { object: 'chair' },
+  '6,6': { object: 'fireplace', blocked: true },
 };
 
 const squares: SquareDef[] = [];
@@ -83,6 +83,13 @@ export const case06: CaseDef = {
   size: 7,
   rooms,
   squares,
+  generalClues: [
+    {
+      id: 'no-empty-rooms',
+      text: 'No room was empty.',
+      check: (ctx) => ctx.emptyRoomCount() === 0,
+    },
+  ],
   characters: [
     {
       id: 'amelia',
@@ -121,16 +128,12 @@ export const case06: CaseDef = {
       initial: 'D',
       gender: 'female',
       role: 'suspect',
-      clueText: 'Doris was on a chair in the Kitchen, and no room was empty.',
+      clueText: 'Doris was on a chair in the Kitchen.',
       referencedRooms: ['kitchen'],
       squareFilter: (square) => square.roomId === 'kitchen' && square.object === 'chair',
       check: (ctx) => {
         const square = ctx.squareAt(ctx.finalized.doris);
-        return (
-          square.roomId === 'kitchen' &&
-          square.object === 'chair' &&
-          ctx.emptyRoomCount() === 0
-        );
+        return square.roomId === 'kitchen' && square.object === 'chair';
       },
     },
     {
