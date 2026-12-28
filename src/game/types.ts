@@ -37,6 +37,8 @@ export interface SquareDef {
 
 export type FinalizedMap = Record<CharacterId, Coord>;
 
+export type DiagonalDirection = 'ne' | 'nw' | 'se' | 'sw';
+
 export interface ClueContext {
   caseDef: CaseDef;
   finalized: FinalizedMap;
@@ -44,7 +46,28 @@ export interface ClueContext {
   roomOf: (coord: Coord) => RoomId;
   isBeside: (a: Coord, b: Coord) => boolean;
   isNextToObject: (coord: Coord, object: ObjectType) => boolean;
+  isAgainstWall: (coord: Coord) => boolean;
+  isOnEmptyFloor: (coord: Coord) => boolean;
+  isDiagonallyAdjacent: (a: Coord, b: Coord) => boolean;
+  isImmediatelyDiagonal: (from: Coord, to: Coord, dir: DiagonalDirection) => boolean;
+  rowOffset: (from: Coord, to: Coord) => number;
+  colOffset: (from: Coord, to: Coord) => number;
   charactersInRoom: (roomId: RoomId) => CharacterId[];
+  otherCharactersInRoom: (charId: CharacterId) => CharacterId[];
+  roomCountOf: (charId: CharacterId) => number;
+  isInSameRoom: (a: CharacterId, b: CharacterId) => boolean;
+  isAloneInRoom: (charId: CharacterId) => boolean;
+  isAloneWithCharacter: (charId: CharacterId, otherId: CharacterId) => boolean;
+  isAloneWithGender: (charId: CharacterId, gender: Gender) => boolean;
+  hasGenderInRoom: (charId: CharacterId, gender: Gender, includeSelf?: boolean) => boolean;
+  hasNoGenderInRoom: (charId: CharacterId, gender: Gender, includeSelf?: boolean) => boolean;
+  sharesRoomWithMatching: (
+    charId: CharacterId,
+    predicate: (otherId: CharacterId) => boolean,
+  ) => boolean;
+  isOnlyCharacterOnObject: (charId: CharacterId, object: ObjectType) => boolean;
+  isOnlyCharacterNextToObject: (charId: CharacterId, object: ObjectType) => boolean;
+  emptyRoomCount: () => number;
 }
 
 export interface CharacterDef {

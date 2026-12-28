@@ -4,7 +4,9 @@ import type {
   ClueContext,
   ClueHighlights,
   Coord,
+  DiagonalDirection,
   FinalizedMap,
+  Gender,
   ObjectType,
   RoomId,
   SquareDef,
@@ -29,6 +31,47 @@ export function isOrthogonallyAdjacent(a: Coord, b: Coord): boolean {
   const dr = Math.abs(a.row - b.row);
   const dc = Math.abs(a.col - b.col);
   return dr + dc === 1;
+}
+
+export function isDiagonallyAdjacent(a: Coord, b: Coord): boolean {
+  return Math.abs(a.row - b.row) === 1 && Math.abs(a.col - b.col) === 1;
+}
+
+export function isImmediatelyDiagonal(
+  from: Coord,
+  to: Coord,
+  dir: DiagonalDirection,
+): boolean {
+  const dr = from.row - to.row;
+  const dc = from.col - to.col;
+  if (dir === 'ne') return dr === -1 && dc === 1;
+  if (dir === 'nw') return dr === -1 && dc === -1;
+  if (dir === 'se') return dr === 1 && dc === 1;
+  return dr === 1 && dc === -1;
+}
+
+export function isAgainstWall(caseDef: CaseDef, coord: Coord): boolean {
+  const origin = getSquare(caseDef, coord.row, coord.col);
+  if (!origin) return false;
+
+  const dirs = [
+    [-1, 0],
+    [1, 0],
+    [0, -1],
+    [0, 1],
+  ];
+  for (const [dr, dc] of dirs) {
+    const neighbor = getSquare(caseDef, coord.row + dr, coord.col + dc);
+    if (!neighbor || neighbor.roomId !== origin.roomId) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function isOnEmptyFloor(caseDef: CaseDef, coord: Coord): boolean {
+  const square = getSquare(caseDef, coord.row, coord.col);
+  return Boolean(square && !square.blocked && square.object == null);
 }
 
 export function isNextToObject(
@@ -68,6 +111,9 @@ export function buildClueContext(
 
   const roomOf = (coord: Coord): RoomId => squareAt(coord).roomId;
 
+  const genderOf = (charId: CharacterId): Gender | undefined =>
+    caseDef.characters.find((c) => c.id === charId)?.gender;
+
   const charactersInRoom = (roomId: RoomId): CharacterId[] => {
     const ids: CharacterId[] = [];
     for (const [charId, coord] of Object.entries(finalized)) {
@@ -78,6 +124,94 @@ export function buildClueContext(
     return ids;
   };
 
+  const otherCharactersInRoom = (charId: CharacterId): CharacterId[] => {
+    const coord = finalized[charId];
+    if (!coord) return [];
+    return charactersInRoom(roomOf(coord)).filter((id) => id !== charId);
+  };
+
+  const roomCountOf = (charId: CharacterId): number => {
+    const coord = finalized[charId];
+    if (!coord) return 0;
+    return charactersInRoom(roomOf(coord)).length;
+  };
+
+  const isInSameRoom = (a: CharacterId, b: CharacterId): boolean => {
+    const ca = finalized[a];
+    const cb = finalized[b];
+    if (!ca || !cb) return false;
+    return roomOf(ca) === roomOf(cb);
+  };
+
+  const isAloneInRoom = (charId: CharacterId): boolean => roomCountOf(charId) === 1;
+
+  const isAloneWithCharacter = (charId: CharacterId, otherId: CharacterId): boolean => {
+    if (charId === otherId) return false;
+    const others = otherCharactersInRoom(charId);
+    return others.length === 1 && others[0] === otherId;
+  };
+
+  const isAloneWithGender = (charId: CharacterId, gender: Gender): boolean => {
+    const others = otherCharactersInRoom(charId);
+    return others.length === 1 && genderOf(others[0]) === gender;
+  };
+
+  const hasGenderInRoom = (
+    charId: CharacterId,
+    gender: Gender,
+    includeSelf = false,
+  ): boolean => {
+    const coord = finalized[charId];
+    if (!coord) return false;
+    const ids = includeSelf
+      ? charactersInRoom(roomOf(coord))
+      : otherCharactersInRoom(charId);
+    return ids.some((id) => genderOf(id) === gender);
+  };
+
+  const hasNoGenderInRoom = (
+    charId: CharacterId,
+    gender: Gender,
+    includeSelf = true,
+  ): boolean => !hasGenderInRoom(charId, gender, includeSelf);
+
+  const sharesRoomWithMatching = (
+    charId: CharacterId,
+    predicate: (otherId: CharacterId) => boolean,
+  ): boolean => otherCharactersInRoom(charId).some(predicate);
+
+  const isOnlyCharacterOnObject = (charId: CharacterId, object: ObjectType): boolean => {
+    const coord = finalized[charId];
+    if (!coord || squareAt(coord).object !== object) return false;
+    for (const [id, otherCoord] of Object.entries(finalized)) {
+      if (id !== charId && squareAt(otherCoord).object === object) {
+        return false;
+      }
+    }
+    return true;
+  };
+
+  const isOnlyCharacterNextToObject = (charId: CharacterId, object: ObjectType): boolean => {
+    const coord = finalized[charId];
+    if (!coord || !isNextToObject(caseDef, coord, object)) return false;
+    for (const [id, otherCoord] of Object.entries(finalized)) {
+      if (id !== charId && isNextToObject(caseDef, otherCoord, object)) {
+        return false;
+      }
+    }
+    return true;
+  };
+
+  const emptyRoomCount = (): number => {
+    let empty = 0;
+    for (const room of caseDef.rooms) {
+      if (charactersInRoom(room.id).length === 0) {
+        empty++;
+      }
+    }
+    return empty;
+  };
+
   return {
     caseDef,
     finalized,
@@ -85,7 +219,25 @@ export function buildClueContext(
     roomOf,
     isBeside: (a, b) => isOrthogonallyAdjacent(a, b) && roomOf(a) === roomOf(b),
     isNextToObject: (coord, object) => isNextToObject(caseDef, coord, object),
+    isAgainstWall: (coord) => isAgainstWall(caseDef, coord),
+    isOnEmptyFloor: (coord) => isOnEmptyFloor(caseDef, coord),
+    isDiagonallyAdjacent,
+    isImmediatelyDiagonal,
+    rowOffset: (from, to) => from.row - to.row,
+    colOffset: (from, to) => from.col - to.col,
     charactersInRoom,
+    otherCharactersInRoom,
+    roomCountOf,
+    isInSameRoom,
+    isAloneInRoom,
+    isAloneWithCharacter,
+    isAloneWithGender,
+    hasGenderInRoom,
+    hasNoGenderInRoom,
+    sharesRoomWithMatching,
+    isOnlyCharacterOnObject,
+    isOnlyCharacterNextToObject,
+    emptyRoomCount,
   };
 }
 

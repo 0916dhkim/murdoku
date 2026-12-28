@@ -26,3 +26,10 @@ See [GLOSSARY.md](./GLOSSARY.md) for canonical terms.
 - X-Wing / Swordfish (Advanced)
 - Room-Capacity & Pigeonhole Counting (Advanced)
 - Relational / Forcing Chains (Advanced)
+
+## Clue Mechanics
+
+- **Square & object:** in / not in a room, on a standable object (`chair`, `rug`), empty floor (not on any object), beside a blocked object (same room, orthogonal), same row/column as an object, against / not beside a wall.
+- **Board-wide uniqueness:** only character on an object, only character beside an object.
+- **Room occupancy & gender:** alone in room, not alone, alone with a character or gender, exact room count, gender presence/exclusivity, global room occupancy (no empty rooms / exact empty room count).
+- **Character-to-character:** same / different room, cardinal direction (north/south/east/west), exact row/column offset, diagonally adjacent / immediately NE/NW/SE/SW, nested room condition (in the same room as someone else beside an object or on an object).
