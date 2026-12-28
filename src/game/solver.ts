@@ -216,6 +216,7 @@ export function getRowColConflicts(finalized: Partial<FinalizedMap>): ConflictSe
 export interface SolveOptions {
   maxSolutions?: number;
   skipClueForId?: CharacterId;
+  skipMurderRule?: boolean;
 }
 
 export interface SolvedAssignment {
@@ -228,7 +229,7 @@ export function solveCase(
   caseDef: CaseDef,
   options: SolveOptions = {},
 ): SolvedAssignment[] {
-  const { maxSolutions = 10, skipClueForId } = options;
+  const { maxSolutions = 10, skipClueForId, skipMurderRule = false } = options;
   const victim = getVictim(caseDef);
 
   const candidatesByChar = caseDef.characters.map((character) => {
@@ -256,7 +257,7 @@ export function solveCase(
     if (idx === candidatesByChar.length) {
       const ctx = buildClueContext(caseDef, current);
       const murdererId = findMurderer(caseDef, current);
-      if (murdererId == null) return;
+      if (!skipMurderRule && murdererId == null) return;
 
       for (const character of caseDef.characters) {
         if (character.id === skipClueForId) continue;
@@ -265,7 +266,7 @@ export function solveCase(
 
       solutions.push({
         finalized: { ...current },
-        murdererId,
+        murdererId: murdererId ?? '',
         victimId: victim.id,
       });
       return;

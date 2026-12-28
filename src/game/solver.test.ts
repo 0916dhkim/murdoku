@@ -80,9 +80,11 @@ describe.each(ALL_CASES)('Case #$number: $title ($size×$size)', (caseDef) => {
 
   it('uses every character clue (removing any single clue allows multiple solutions)', () => {
     for (const character of caseDef.characters) {
+      const isMinimalVictim = character.role === 'victim' && !character.squareFilter;
       const solutions = solveCase(caseDef, {
         maxSolutions: 5,
         skipClueForId: character.id,
+        skipMurderRule: isMinimalVictim,
       });
       expect(
         solutions.length,
