@@ -455,7 +455,18 @@ export function solveCase(
       usedCols[square.col] = true;
       current[character.id] = { row: square.row, col: square.col };
 
-      backtrack(idx + 1);
+      let pruned = false;
+      for (const c of caseDef.characters) {
+        if (c.id === skipClueForId || !c.prunePartial) continue;
+        if (!c.prunePartial(current, caseDef)) {
+          pruned = true;
+          break;
+        }
+      }
+
+      if (!pruned) {
+        backtrack(idx + 1);
+      }
 
       delete current[character.id];
       usedRows[square.row] = false;

@@ -94,6 +94,11 @@ export interface CharacterDef {
    * Full clue predicate evaluated against a complete board assignment.
    */
   check: (ctx: ClueContext) => boolean;
+  /**
+   * Optional sound partial-assignment pruning hook for fast backtracking on larger boards.
+   * Must only return false when no complete extension can satisfy `check`.
+   */
+  prunePartial?: (finalized: Partial<FinalizedMap>, caseDef: CaseDef) => boolean;
 }
 
 export interface ClueHighlights {
