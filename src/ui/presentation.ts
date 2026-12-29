@@ -15,6 +15,8 @@ const SUSPECT_PALETTE = [
   '#644196',
   '#b57b1c',
   '#0f766e',
+  '#a33b68',
+  '#475569',
 ];
 
 const VICTIM_COLOR = '#b5312c';

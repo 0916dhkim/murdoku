@@ -241,6 +241,7 @@ export function Board(props: BoardProps) {
     <div class="board-frame">
       <div
         class="board-squares"
+        classList={{ 'is-large-board': props.caseDef.size >= 9 }}
         style={{
           '--board-size': props.caseDef.size,
           '--highlight-color': CLUE_HIGHLIGHT_COLOR,

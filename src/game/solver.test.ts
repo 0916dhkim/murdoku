@@ -53,10 +53,10 @@ function assertRoomsContiguous(caseDef: CaseDef) {
 }
 
 describe.each(ALL_CASES)('Case #$number: $title ($size×$size)', (caseDef) => {
-  it('has valid 7x7 structure and contiguous rooms', () => {
-    expect(caseDef.size).toBe(7);
-    expect(caseDef.squares).toHaveLength(49);
-    expect(caseDef.characters).toHaveLength(7);
+  it('has valid N×N structure and contiguous rooms', () => {
+    expect(caseDef.size).toBeGreaterThanOrEqual(6);
+    expect(caseDef.squares).toHaveLength(caseDef.size * caseDef.size);
+    expect(caseDef.characters).toHaveLength(caseDef.size);
     assertRoomsContiguous(caseDef);
   });
 

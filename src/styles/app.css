@@ -730,6 +730,32 @@
   z-index: 1;
 }
 
+.board-squares.is-large-board .square-notes {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  width: 88%;
+  gap: 1.5px;
+  padding-top: 6px;
+}
+
+.board-squares.is-large-board .square-note-item {
+  font-size: 0.54rem;
+  border-radius: 3px;
+}
+
+.board-squares.is-large-board .square-room-label {
+  top: 2px;
+  left: 2px;
+  font-size: 0.5rem;
+  padding: 1px 4px;
+}
+
+.board-squares.is-large-board .token-badge {
+  bottom: 2px;
+  font-size: 0.45rem;
+  padding: 1px 4px;
+}
+
 /* Long-press finalize ring */
 .hold-ring {
   position: absolute;
