@@ -1231,6 +1231,11 @@
   color: var(--ink-secondary);
 }
 
+.case-difficulty-easy {
+  background: rgba(37, 100, 72, 0.12);
+  color: #1f6f4c;
+}
+
 .case-difficulty-medium {
   background: rgba(181, 123, 28, 0.14);
   color: #8a5a0c;
